@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tests CayuOS</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:24px;max-width:760px}li.f{color:#c0392b}li.p{color:#1f8f86}h1{font-size:24px}</style></head>
+<body><h1>Tests du moteur CayuOS</h1><p id="sum">En cours…</p><ul id="out"></ul>
+<script type="module">
+import { run } from './core.test.js';
+run().then(({ results, samples }) => {
+  window.__results = results; window.__samples = samples;
+  const fail = results.filter(r => !r.pass);
+  document.getElementById('sum').textContent = `${results.length - fail.length} / ${results.length} tests réussis`;
+  document.getElementById('out').innerHTML = results.map(r => `<li class="${r.pass ? 'p' : 'f'}">${r.pass ? '✓' : '✗'} ${r.name}${r.info ? ' — ' + r.info.replace(/</g, '&lt;') : ''}</li>`).join('');
+}).catch(e => { window.__results = [{ name: 'exception', pass: false, info: e.stack }]; document.getElementById('sum').textContent = e.stack; });
+</script></body></html>
