@@ -2,39 +2,16 @@
 // Chaque application reçoit un « hôte » w : {app, node, opt, mobile, setTitle(t), close()} et son conteneur b.
 
 import { D, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, longPress, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder } from './common.js';
+import { attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
+export { attachLasso };
 import { COLS, ROWS, ev, fmt, shiftFormula } from '../core/formulas.js';
 import { LABEL } from '../core/fs.js';
 
 export const RENDER = {};
 
-/* ================= sélection au lasso (fichiers et bureau) ================= */
-export function attachLasso(area, itemSel, onSelect, layer = area) {
-  area.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest(itemSel) || e.target.closest('input,button,textarea')) return;
-    if (e.target !== area && !e.target.classList.contains('empty') && !e.target.closest('.wall')) return;
-    const z = X.z ? X.z() : 1;
-    const lr = layer.getBoundingClientRect();
-    const x0 = e.clientX, y0 = e.clientY;
-    const base = (e.metaKey || e.ctrlKey || e.shiftKey) ? new Set(onSelect.get()) : new Set();
-    let box = null, moved = false;
-    const mv = ev2 => {
-      if (!moved && Math.hypot(ev2.clientX - x0, ev2.clientY - y0) < 4) return;
-      moved = true;
-      if (!box) { box = document.createElement('div'); box.className = 'lasso'; layer.append(box); }
-      const L = Math.min(x0, ev2.clientX), T = Math.min(y0, ev2.clientY), R = Math.max(x0, ev2.clientX), B = Math.max(y0, ev2.clientY);
-      Object.assign(box.style, { left: (L - lr.left) / z + layer.scrollLeft + 'px', top: (T - lr.top) / z + layer.scrollTop + 'px', width: (R - L) / z + 'px', height: (B - T) / z + 'px' });
-      const sel = new Set(base);
-      $$(itemSel, area).forEach(it => { const r = it.getBoundingClientRect(); if (r.left < R && r.right > L && r.top < B && r.bottom > T) sel.add(it.dataset.id); });
-      onSelect.set(sel);
-    };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (box) box.remove(); if (!moved) onSelect.set(base); area.dataset.lassoed = moved ? '1' : ''; };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  });
-}
-
 /* ================= Fichiers ================= */
-const PLACES = [['root', 'Mes fichiers', 'home'], ['bureau', 'Bureau', 'files'], ['documents', 'Documents', 'text'], ['telechargements', 'Téléchargements', 'download']];
+const PLACES = [['root', 'Accueil', 'home'], ['bureau', 'Bureau', 'files'], ['documents', 'Mes fichiers', 'text'], ['telechargements', 'Téléchargements', 'download']];
 RENDER.files = (w, b) => {
   w.cwd = w.cwd || w.opt.cwd || 'root';
   w.view = w.view || w.opt.view || 'grid';
@@ -53,17 +30,18 @@ RENDER.files = (w, b) => {
   const paint = () => $$('.it', items).forEach(x => x.classList.toggle('sel', w.sel.has(x.dataset.id)));
   w.refresh = () => {
     if (w.cwd !== 'trash' && (!D.state.N[w.cwd] || D.fs.inTrash(w.cwd))) w.cwd = 'root';
-    side.innerHTML = '<h4>Emplacements</h4>' + PLACES.map(([id, t, g]) => `<button class="pl${w.cwd === id ? ' on' : ''}" data-pl="${id}">${ic(g, 17)}${t}</button>`).join('') + `<button class="pl${w.cwd === 'trash' ? ' on' : ''}" data-pl="trash">${ic('trash', 17)}Corbeille</button><div class="smeter"></div>`;
+    side.innerHTML = '<h4>Emplacements</h4>' + PLACES.map(([id, t, g]) => `<button class="pl${w.cwd === id ? ' on' : ''}" data-pl="${id}" data-drop="${id}">${ic(g, 17)}${esc(D.state.N[id]?.name || t)}</button>`).join('') + `<button class="pl${w.cwd === 'trash' ? ' on' : ''}" data-pl="trash" data-drop="trash">${ic('trash', 17)}Corbeille</button><div class="smeter"></div>`;
     X.meter?.();
     const path = w.cwd === 'trash' ? [{ id: 'trash', name: 'Corbeille' }] : D.fs.path(w.cwd);
     w.setTitle(path[path.length - 1].name);
-    tool.innerHTML = `<button class="tbtn" data-a="back" aria-label="Précédent" ${hist.length ? '' : 'disabled'}>${ic('back', 16)}</button><div class="crumb">${path.map((p, i) => `${i ? '<span>›</span>' : ''}<button data-go="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div><span class="grow"></span>`
+    tool.innerHTML = `<button class="tbtn" data-a="back" aria-label="Précédent" ${hist.length ? '' : 'disabled'}>${ic('back', 16)}</button><div class="crumb">${path.map((p, i) => `${i ? '<span>›</span>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' ? ` data-drop="${esc(p.id)}"` : ''}>${esc(p.name)}</button>`).join('')}</div><span class="grow"></span>`
       + (w.cwd === 'trash' ? '<button class="tbtn" data-a="empty">Vider la corbeille</button>' : `<button class="tbtn" data-a="new">${ic('plus', 15)} Nouveau</button><label class="tbtn">${ic('up', 15)} Importer<input type="file" multiple hidden></label>`)
       + `<button class="tbtn${w.picking ? ' on' : ''}" data-a="pick" aria-label="Sélectionner">${ic('select', 16)}</button><button class="tbtn" data-a="sort" aria-label="Trier">${ic('sort', 16)}</button><button class="tbtn" data-a="view" aria-label="Changer d’affichage">${ic(w.view === 'grid' ? 'list' : 'gridv', 16)}</button>`;
     const L = list();
     items.className = 'items ' + w.view + (w.picking ? ' picking' : '');
+    if (w.cwd === 'trash') delete items.dataset.drop; else items.dataset.drop = w.cwd;
     const cut = X.fclip?.mode === 'cut' ? new Set(X.fclip.ids) : null;
-    items.innerHTML = L.length ? L.map(n => `<div class="it${w.sel.has(n.id) ? ' sel' : ''}${cut && cut.has(n.id) ? ' cut' : ''}" draggable="true" data-id="${esc(n.id)}"><i class="ck"></i><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="mt">${esc(fdate(n.mtime))}</span><span class="sz">${esc(subOf(n))}</span></div>`).join('') : `<p class="empty" style="grid-column:1/-1">${w.cwd === 'trash' ? 'La corbeille est vide.' : 'Dossier vide. Glissez des fichiers ici, ou utilisez Nouveau et Importer.'}</p>`;
+    items.innerHTML = L.length ? L.map(n => `<div class="it${w.sel.has(n.id) ? ' sel' : ''}${cut && cut.has(n.id) ? ' cut' : ''}" data-id="${esc(n.id)}"${n.type === 'folder' && w.cwd !== 'trash' ? ` data-drop="${esc(n.id)}"` : ''}><i class="ck"></i><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="mt">${esc(fdate(n.mtime))}</span><span class="sz">${esc(subOf(n))}</span></div>`).join('') : `<p class="empty" style="grid-column:1/-1">${w.cwd === 'trash' ? 'La corbeille est vide.' : 'Dossier vide. Glissez des fichiers ici, ou utilisez Nouveau et Importer.'}</p>`;
     hydrate(items);
     for (const id of [...w.sel]) if (!L.some(n => n.id === id)) w.sel.delete(id);
   };
@@ -99,27 +77,12 @@ RENDER.files = (w, b) => {
     if (a === 'pick') { w.picking = !w.picking; if (!w.picking) w.sel.clear(); return w.refresh(); }
     const g = e.target.closest('[data-go]'); if (g) return w.go(g.dataset.go);
     const p = e.target.closest('[data-pl]'); if (p) return w.go(p.dataset.pl);
-    const it = e.target.closest('.it');
-    if (it && !e.target.closest('input')) {
-      const id = it.dataset.id;
-      if (e.pointerType === 'touch' || w.lastPointer === 'touch') { if (w.picking) { w.sel.has(id) ? w.sel.delete(id) : w.sel.add(id); paint(); } else w.open(id); }
-      return;
-    }
-    if (e.target === items && !items.dataset.lassoed) { w.sel.clear(); paint(); }
+    if (e.target === items) { w.sel.clear(); paint(); }
   });
-  items.addEventListener('pointerdown', e => {
-    w.lastPointer = e.pointerType;
-    const it = e.target.closest('.it');
-    if (!it || e.pointerType !== 'mouse') return;
-    const id = it.dataset.id;
-    if (e.metaKey || e.ctrlKey) { w.sel.has(id) ? w.sel.delete(id) : w.sel.add(id); anchor = id; }
-    else if (e.shiftKey && anchor) { const ids = $$('.it', items).map(x => x.dataset.id); const a1 = ids.indexOf(anchor), a2 = ids.indexOf(id); w.sel = new Set(ids.slice(Math.min(a1, a2), Math.max(a1, a2) + 1)); }
-    else if (!w.sel.has(id) || e.button === 2) { if (!w.sel.has(id)) w.sel = new Set([id]); anchor = id; }
-    paint();
-  });
-  items.addEventListener('pointerup', e => { const it = e.target.closest('.it'); if (it && e.pointerType === 'mouse' && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && w.sel.size > 1 && !w.dragging) { w.sel = new Set([it.dataset.id]); paint(); } });
-  items.addEventListener('dblclick', e => { const it = e.target.closest('.it'); if (it) w.open(it.dataset.id); });
-  attachLasso(items, '.it', { get: () => w.sel, set: s => { w.sel = s; paint(); } });
+  const selApi = { get: () => w.sel, set: v => { w.sel = v; paint(); } };
+  itemGestures(items, { item: '.it', sel: () => w.sel, setSel: v => { w.sel = new Set(v); paint(); }, open: id => w.open(id), menu: (e, el) => menuFor(e, el), picking: () => w.picking });
+  attachLasso(items, '.it', selApi, { onHold: e => menuFor(e, null) });
+  twoFingerScroll(items);
   const menuFor = (e, it) => {
     const x = e.clientX, y = e.clientY;
     if (it) {
@@ -148,7 +111,6 @@ RENDER.files = (w, b) => {
     ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => create(t)])], ['Importer depuis le téléphone…', '', () => $('input[type=file]', b)?.click()], ['Coller', '⌘ V', () => pasteFiles(w.cwd), !X.fclip], '-', ['Trier par', '', null, false, [['name', 'Nom'], ['date', 'Date'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [(w.sort.by === k ? '✓ ' : '') + l, '', () => w.setSort(k)])], ['Affichage en ' + (w.view === 'grid' ? 'liste' : 'icônes'), '', () => w.setView(w.view === 'grid' ? 'list' : 'grid')]]);
   };
   items.addEventListener('contextmenu', e => { e.preventDefault(); menuFor(e, e.target.closest('.it')); });
-  longPress(items, e => menuFor(e, e.target.closest('.it')));
   b.addEventListener('change', e => { if (e.target.matches('input[type=file]')) { importFiles(e.target.files, 'telechargements').then(ids => { if (ids.length) toast(`${ids.length} fichier${ids.length > 1 ? 's' : ''} importé${ids.length > 1 ? 's' : ''} dans Téléchargements`, w.cwd !== 'telechargements' ? 'Voir' : null, () => w.go('telechargements')); }); e.target.value = ''; } });
   items.addEventListener('keydown', e => {
     if (e.target !== items) return;
@@ -171,23 +133,14 @@ RENDER.files = (w, b) => {
     else if (e.key === 'F2') inlineRename(sel[0]);
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); w.cwd === 'trash' ? sel.forEach(i => D.fs.purge(i)) : trashIds(sel); }
   });
-  b.addEventListener('dragstart', e => { const it = e.target.closest('.it'); if (!it) return; w.dragging = true; const ids = w.sel.has(it.dataset.id) ? w.selected() : [it.dataset.id]; e.dataTransfer.setData('text/plain', 'cayu:' + ids.join(',')); });
-  b.addEventListener('dragend', () => { w.dragging = false; });
-  const dropTarget = e => {
-    const it = e.target.closest('.it');
-    if (it && D.state.N[it.dataset.id]?.type === 'folder' && w.cwd !== 'trash') return [it, it.dataset.id];
-    const p = e.target.closest('[data-pl]'); if (p) return [p, p.dataset.pl];
-    if (e.target.closest('.items') && w.cwd !== 'trash') return [items, w.cwd];
-    return null;
-  };
-  b.addEventListener('dragover', e => { const t = dropTarget(e); $$('.drop', b).forEach(x => x.classList.remove('drop')); if (t) { e.preventDefault(); if (t[0] !== items) t[0].classList.add('drop'); } });
-  b.addEventListener('dragleave', e => { if (!b.contains(e.relatedTarget)) $$('.drop', b).forEach(x => x.classList.remove('drop')); });
+  // fichiers venus de l'extérieur (glissés depuis l'ordinateur)
+  b.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files') && w.cwd !== 'trash') e.preventDefault(); });
   b.addEventListener('drop', e => {
-    const t = dropTarget(e); $$('.drop', b).forEach(x => x.classList.remove('drop'));
-    if (!t) return; e.preventDefault();
-    const d = e.dataTransfer.getData('text/plain');
-    if (d.startsWith('cayu:')) { const ids = d.slice(5).split(',').filter(i => i !== t[1]); if (t[1] === 'trash') trashIds(ids); else ids.forEach(i => { const err = D.fs.mv(i, t[1]); if (err) toast(err); }); }
-    else if (e.dataTransfer.files.length && t[1] !== 'trash') importFiles(e.dataTransfer.files, t[1]);
+    if (!e.dataTransfer?.files?.length || w.cwd === 'trash') return;
+    e.preventDefault();
+    const t = e.target.closest('[data-drop]');
+    const pid = t && D.state.N[t.dataset.drop]?.type === 'folder' ? t.dataset.drop : w.cwd;
+    importFiles(e.dataTransfer.files, pid);
   });
   w.refresh();
   setTimeout(() => items.focus({ preventScroll: true }), 40);
@@ -198,17 +151,17 @@ function startScreen(w, b, app, onPick) {
   const A = APPS[app];
   w.setTitle(A.t);
   const rec = D.fs.all(A.type).sort((a, c) => c.mtime - a.mtime).slice(0, 14);
-  b.innerHTML = `<div class="start" style="--c:${A.c}"><div class="new">${appIc(app, 56)}<h2>${A.t}</h2><button class="big" data-new>${ic('plus', 30, 2)}<span>Nouveau ${A.noun}</span></button><button class="tbtn" data-browse>${ic('files', 15)} Parcourir les fichiers</button></div><div><h3>Récents</h3><div class="rec">${rec.length ? rec.map(n => `<button data-id="${esc(n.id)}"><span class="ico">${ficon(n, 28)}</span><span><b>${esc(n.name)}</b><small>${esc(D.fs.path(n.parent).map(p => p.name).join(' › '))}</small></span><time>${esc(fdate(n.mtime))}</time></button>`).join('') : `<p class="empty">Aucun ${A.noun} pour l’instant.</p>`}</div></div></div>`;
+  b.innerHTML = `<div class="start" style="--c:${A.c}"><div class="new">${appIc(app, 56)}<h2>${A.t}</h2><button class="big" data-new>${ic('plus', 30, 2)}<span>Nouveau ${A.noun}</span></button><button class="tbtn" data-browse>${ic('files', 15)} Parcourir les ${A.nouns}</button></div><div><h3>Récents</h3><div class="rec">${rec.length ? rec.map(n => `<button data-id="${esc(n.id)}"><span class="ico">${ficon(n, 28)}</span><span><b>${esc(n.name)}</b><small>${esc(D.fs.path(n.parent).map(p => p.name).join(' › '))}</small></span><time>${esc(fdate(n.mtime))}</time></button>`).join('') : `<p class="empty">Aucun ${A.noun} pour l’instant.</p>`}</div></div></div>`;
   b.onclick = e => {
-    if (e.target.closest('[data-new]')) { b.onclick = null; onPick(newFile(A.type)); return; }
-    if (e.target.closest('[data-browse]')) { X.openApp?.('files', { cwd: 'documents', fresh: 1 }); return; }
+    if (e.target.closest('[data-new]')) { newFromApp(A.type, id => { b.onclick = null; onPick(id); }); return; }
+    if (e.target.closest('[data-browse]')) { X.openApp?.('files', { cwd: defaultFolder(A.type) || 'documents', fresh: 1 }); return; }
     const r = e.target.closest('[data-id]');
     if (r) { b.onclick = null; onPick(r.dataset.id); }
   };
 }
-const withStart = (app, render) => (w, b) => {
+export const withStart = (app, render) => (w, b) => {
   if (!w.node || !D.state.N[w.node]) {
-    if (w.mobile) { w.node = newFile(APPS[app].type); }
+    if (w.mobile) { w.node = newFile(APPS[app].type, defaultFolder(APPS[app].type)); }
     else return startScreen(w, b, app, id => { b.onclick = null; if (X.focusExisting?.(app, id, w)) return; w.node = id; render(w, b); X.saveSession?.(); });
   }
   render(w, b);
@@ -261,7 +214,7 @@ function noteEditor(w, host, id, onChange) {
 }
 RENDER.notes = (w, b) => {
   if (w.mobile) {
-    if (!w.node || !D.state.N[w.node]) w.node = newFile('note');
+    if (!w.node || !D.state.N[w.node]) w.node = newFile('note', defaultFolder('note'));
     b.innerHTML = '<div class="ned" style="height:100%"></div>';
     return noteEditor(w, $('.ned', b), w.node);
   }
@@ -284,7 +237,7 @@ RENDER.notes = (w, b) => {
   w.show = show;
   w.refresh = () => { drawList(); if (w.node && (!D.state.N[w.node] || D.fs.inTrash(w.node))) { w.flush = null; show(null); } };
   b.addEventListener('click', e => {
-    if (e.target.closest('[data-new]')) return show(newFile('note'));
+    if (e.target.closest('[data-new]')) return newFromApp('note', show);
     const it = e.target.closest('[data-id]'); if (it) show(it.dataset.id);
   });
   $('input', b).oninput = e => { q = e.target.value.toLowerCase(); drawList(); };
@@ -372,13 +325,6 @@ RENDER.sheet = withStart('sheet', (w, b) => {
   setTimeout(() => gw.focus({ preventScroll: true }), 60);
 });
 
-/* ================= Présentation (.odp) : aperçu en 0.2 ================= */
-RENDER.pres = withStart('pres', (w, b) => {
-  const n = D.state.N[w.node];
-  w.setTitle(n.name);
-  b.innerHTML = `<div class="px"><div class="ban">L’édition des présentations arrive avec la version 0.3. Le fichier est déjà au format LibreOffice (.odp) : vous pouvez l’exporter et l’ouvrir dans LibreOffice ou PowerPoint.</div>${(n.slides || []).map(s => `<div class="slide"><h4>${esc(s.title || 'Sans titre')}</h4><ul>${String(s.body || '').split('\n').filter(Boolean).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}</div>`;
-});
-
 /* ================= Navigateur ================= */
 RENDER.web = (w, b) => {
   const hist = ['cayu:accueil']; let i = 0;
@@ -455,10 +401,3 @@ RENDER.photos = (w, b) => {
   w.refresh();
 };
 
-/* ================= À venir (0.3) ================= */
-RENDER.pdf = RENDER.audio = RENDER.video = (w, b) => {
-  const A = APPS[w.app], n = D.state.N[w.node];
-  w.setTitle(n ? n.name : A.t);
-  b.innerHTML = `<div class="soon"><div>${appIc(w.app, 64)}<h3>${A.t} : version 0.3</h3><p>${n ? 'Ce fichier est bien enregistré. Vous pouvez déjà l’exporter depuis Fichiers.' : 'Ouvrira les fichiers importés dans Fichiers.'}</p>${n && w.app !== 'pdf' ? previewHTML(n) : ''}</div></div>`;
-  hydrate(b);
-};

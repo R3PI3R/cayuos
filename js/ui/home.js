@@ -1,8 +1,9 @@
-// CayuOS · interface · accueil « Mes fichiers » (portrait) et éditeurs plein écran
+// CayuOS · interface · « Accueil » (portrait) et éditeurs plein écran
 
 import { D, on, save, estimate, importFiles, hydrate, copyBlobs } from './data.js';
 import { $, $$, esc, ic, X, APP_FOR, ficon, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash } from './common.js';
 import { RENDER } from './apps.js';
+import { itemGestures } from './gestures.js';
 
 const H = { cwd: 'root', picking: false, sel: new Set() };
 const list = () => {
@@ -30,9 +31,10 @@ export function renderHome() {
   const back = $('#hback');
   back.hidden = root;
   back.innerHTML = ic('back', 22, 2.2);
+  if (inTrash || root) delete back.dataset.drop; else back.dataset.drop = parentOf(H.cwd);
   const pnav = $('#hpath');
   pnav.hidden = root;
-  pnav.innerHTML = path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}">${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('');
+  pnav.innerHTML = path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' && i < path.length - 1 ? ` data-drop="${esc(p.id)}"` : ''}>${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('');
   const view = D.state.cfg.homeView;
   $('#htools').innerHTML = (inTrash
     ? `<button class="hbtn" data-a="empty">${ic('trash', 17)} Vider la corbeille</button>`
@@ -41,7 +43,7 @@ export function renderHome() {
   const L = list();
   const grid = $('#hlist');
   grid.className = 'hgrid' + (view === 'list' ? ' list' : '');
-  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
+  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"${n.type === 'trashf' ? ' data-drop="trash"' : n.type === 'folder' && !inTrash ? ` data-drop="${esc(n.id)}"` : ''}><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
     : `<p class="empty">${inTrash ? 'La corbeille est vide.' : 'Ce dossier est vide. Touchez « Nouveau » ou importez un fichier depuis le téléphone.'}</p>`;
   hydrate(grid);
   for (const id of [...H.sel]) if (!L.some(n => n.id === id)) H.sel.delete(id);
@@ -68,10 +70,9 @@ function open(id) {
   if (!n) return;
   if (n.trash) return actions(n);
   if (n.type === 'folder') return go(id);
-  if (n.type === 'doc') return openMobile('text', id);
-  if (n.type === 'note') return openMobile('notes', id);
+  const app = { doc: 'text', note: 'notes', sheet: 'sheet', pres: 'pres', pdf: 'pdf', audio: 'audio', video: 'video' }[n.type];
+  if (app) return openMobile(app, id);
   const acts = [{ label: 'Exporter', fn: () => exportIds([id]) }, { label: 'Renommer', fn: () => askName('Renommer', n.name, v => D.fs.rename(id, v)) }];
-  if (n.type === 'sheet') acts.unshift({ label: 'Modifier dans CayuOS', fn: () => X.launch() });
   previewDlg(n, acts);
 }
 function actions(n) {
@@ -94,9 +95,7 @@ function newMenu() {
     fn: () => {
       if (t === 'folder') return askName('Nouveau dossier', 'Nouveau dossier', v => D.fs.mk('folder', pid, v));
       const id = newFile(t, pid);
-      if (t === 'note') openMobile('notes', id);
-      else if (t === 'doc') openMobile('text', id);
-      else toast(t === 'sheet' ? 'Classeur créé. Son édition en portrait arrive en 0.3 ; il se modifie déjà dans CayuOS.' : 'Présentation créée. Son édition arrive avec la version 0.3.');
+      openMobile({ note: 'notes', doc: 'text', sheet: 'sheet', pres: 'pres' }[t], id);
     },
   })));
 }
@@ -132,6 +131,7 @@ function closeMobile() {
   if (!mobileHost) return;
   const { w, wrap } = mobileHost;
   w.flush && w.flush();
+  try { w.onclose && w.onclose(); } catch (e) {}
   wrap.remove(); mobileHost = null;
   renderHome();
 }
@@ -157,17 +157,19 @@ $('#htools').addEventListener('change', e => {
   });
   e.target.value = '';
 });
+const tap = id => {
+  if (H.picking) { if (id === 'trash' || D.fs.isSys(id)) return; H.sel.has(id) ? H.sel.delete(id) : H.sel.add(id); $(`.card[data-id="${CSS.escape(id)}"]`)?.classList.toggle('sel', H.sel.has(id)); drawSel(); return; }
+  open(id);
+};
+// appui long puis glisser : déplacer ; appui long sans bouger : actions ; toucher : ouvrir
+itemGestures($('#hlist'), { item: '.card', portrait: true, tap, open, menu: (e, el) => { const n = D.state.N[el.dataset.id]; if (n) actions(n); }, sel: () => H.sel, setSel: () => {} });
 $('#hlist').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;
   const id = c.dataset.id, n = D.state.N[id];
   if (e.target.closest('[data-more]')) return actions(n);
-  if (H.picking) { if (id === 'trash' || D.fs.isSys(id)) return; H.sel.has(id) ? H.sel.delete(id) : H.sel.add(id); c.classList.toggle('sel'); drawSel(); return; }
-  open(id);
+  tap(id); // corbeille, clavier, souris sans geste
 });
 $('#hlist').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('card')) open(e.target.dataset.id); });
-let lpT;
-$('#hlist').addEventListener('pointerdown', e => { const c = e.target.closest('.card'); if (!c || H.picking || e.target.closest('[data-more]')) return; const id = c.dataset.id; lpT = setTimeout(() => { if (D.state.N[id]) actions(D.state.N[id]); }, 560); });
-['pointerup', 'pointercancel', 'pointermove'].forEach(k => $('#hlist').addEventListener(k, () => clearTimeout(lpT)));
 $('#hlist').addEventListener('contextmenu', e => { const c = e.target.closest('.card'); if (c && D.state.N[c.dataset.id]) { e.preventDefault(); actions(D.state.N[c.dataset.id]); } });
 $('#hselbar').addEventListener('click', e => {
   const a = e.target.closest('[data-s]')?.dataset.s; if (!a) return;

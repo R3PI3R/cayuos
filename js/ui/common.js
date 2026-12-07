@@ -1,6 +1,6 @@
 // CayuOS · interface · éléments partagés (icônes, dialogues, menus, notifications)
 
-import { D, hydrate, shareFile, fileFor, copyBlobs, emit } from './data.js';
+import { D, hydrate, shareFile, fileFor, copyBlobs, emit, save } from './data.js';
 import { LABEL, BINARY } from '../core/fs.js';
 import { ev, fmt, COLS } from '../core/formulas.js';
 
@@ -17,15 +17,15 @@ export const ic = (n, s = 18, w) => `<svg width="${s}" height="${s}" viewBox="0 
 export const APPS = {
   files: { t: 'Fichiers', c: '#4a8fe7', w: 760, h: 480 },
   web: { t: 'Navigateur', c: '#1fa59a', w: 840, h: 560 },
-  text: { t: 'Texte', c: '#ff7a59', w: 760, h: 580, type: 'doc', noun: 'document texte' },
-  sheet: { t: 'Classeur', c: '#2f9e5b', w: 800, h: 500, type: 'sheet', noun: 'classeur' },
-  pres: { t: 'Présentation', c: '#e8a33d', w: 760, h: 540, type: 'pres', noun: 'présentation' },
-  notes: { t: 'Notes', c: '#f2c14e', w: 720, h: 480, type: 'note', noun: 'note' },
+  text: { t: 'Textes', c: '#ff7a59', w: 760, h: 580, type: 'doc', noun: 'document texte', nouns: 'textes' },
+  sheet: { t: 'Classeurs', c: '#2f9e5b', w: 800, h: 500, type: 'sheet', noun: 'classeur', nouns: 'classeurs' },
+  pres: { t: 'Présentations', c: '#e8a33d', w: 860, h: 560, type: 'pres', noun: 'présentation', nouns: 'présentations' },
+  notes: { t: 'Notes', c: '#f2c14e', w: 720, h: 480, type: 'note', noun: 'note', nouns: 'notes' },
   calc: { t: 'Calculatrice', c: '#3d434b', w: 290, h: 430, one: 1 },
   photos: { t: 'Photos', c: '#e0577f', w: 640, h: 470 },
-  pdf: { t: 'Visionneuse PDF', c: '#d9534f', w: 520, h: 380, soon: 1 },
-  audio: { t: 'Musique', c: '#8a5cd6', w: 520, h: 380, soon: 1 },
-  video: { t: 'Vidéos', c: '#3a6fd8', w: 520, h: 380, soon: 1 },
+  pdf: { t: 'Visionneuse PDF', c: '#d9534f', w: 700, h: 560 },
+  audio: { t: 'Musiques', c: '#8a5cd6', w: 620, h: 440 },
+  video: { t: 'Vidéos', c: '#3a6fd8', w: 760, h: 500 },
   settings: { t: 'Paramètres', c: '#7d8790', w: 660, h: 560, one: 1 },
   guide: { t: 'Bienvenue', c: '#1fa59a', w: 540, h: 520, one: 1, hide: 1 },
 };
@@ -80,11 +80,11 @@ export function previewHTML(n) {
 
 /* ---------- notifications ---------- */
 let toastT;
-export function toast(msg, btn, fn) {
+export function toast(msg, btn, fn, pos) {
   const host = X.mode === 'os' ? $('#scr') : $('#toastHome');
   $$('.toast').forEach(t => t.remove());
   const t = document.createElement('div');
-  t.className = 'toast'; t.setAttribute('role', 'status');
+  t.className = 'toast' + (pos === 'left' ? ' left' : ''); t.setAttribute('role', 'status');
   t.innerHTML = `<span style="flex:1">${esc(msg)}</span>${btn ? `<button class="btnp">${esc(btn)}</button>` : ''}`;
   host.append(t);
   if (btn) $('button', t).onclick = () => { t.remove(); fn(); };
@@ -132,7 +132,7 @@ export function actionSheet(title, items) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (e.target === d || b) { d.remove(); if (b && +b.dataset.i >= 0) items[+b.dataset.i].fn(); } });
 }
 /** Choix d'un dossier de destination. */
-export function pickFolder(title, exclude, cb) {
+export function pickFolder(title, exclude, cb, okLabel = 'Déplacer ici') {
   const ex = new Set(exclude.flatMap(id => [id, ...D.fs.descendants(id)]));
   let chosen = null;
   const rows = [];
@@ -142,7 +142,7 @@ export function pickFolder(title, exclude, cb) {
     D.fs.kids(id).filter(k => k.type === 'folder').forEach(k => walk(k.id, depth + 1));
   };
   walk('root', 0);
-  dialog(`<h3>${esc(title)}</h3><div class="tree">${rows.join('')}</div><div class="row"><button type="button" class="tbtn" data-x>Annuler</button><button class="btnp" disabled>Déplacer ici</button></div>`, (d, close) => {
+  dialog(`<h3>${esc(title)}</h3><div class="tree">${rows.join('')}</div><div class="row"><button type="button" class="tbtn" data-x>Annuler</button><button class="btnp" disabled>${esc(okLabel)}</button></div>`, (d, close) => {
     const okb = $('.btnp', d);
     $('.tree', d).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; chosen = b.dataset.id; $$('.tree button', d).forEach(x => x.classList.toggle('on', x === b)); okb.disabled = false; });
     $('form', d).onsubmit = e => { e.preventDefault(); if (chosen) { close(); cb(chosen); } };
@@ -183,6 +183,7 @@ export function ddEl(items, x, y, level = 0) {
   return d;
 }
 export const ctx = (x, y, items) => ddEl(items, x, y);
+X.ctx = ctx;
 addEventListener('pointerdown', e => { if (!e.target.closest('.dd,.mb button')) closeMenus(); });
 
 export function longPress(el, fn) {
@@ -210,13 +211,35 @@ export function wallScene(k) {
 }
 
 /* ---------- actions sur les fichiers ---------- */
-export const DEFAULT_PARENT = { note: 'f-notes', doc: 'documents', sheet: 'documents', pres: 'documents', folder: 'bureau' };
+export const DEFAULT_PARENT = { folder: 'bureau' };
+export const KIND_LABEL = { note: 'Notes', doc: 'Textes', sheet: 'Classeurs', pres: 'Présentations' };
 export const NEW_NAMES = { folder: 'Nouveau dossier', note: 'Nouvelle note', doc: 'Sans titre', sheet: 'Sans titre', pres: 'Sans titre' };
 export const NEW_KINDS = [['folder', 'Dossier', 'files'], ['note', 'Note', 'notes'], ['doc', 'Document texte', 'text'], ['sheet', 'Classeur', 'sheet'], ['pres', 'Présentation', 'pres']];
+const FIELDS = type => ({ doc: { html: '' }, sheet: { cells: {} }, pres: { theme: 'sable', slides: [{ layout: 'title', title: '', body: '' }] }, note: { text: '', autoName: true } }[type] || {});
+export const pathLabel = id => D.fs.path(id).filter(n => n.id !== 'root').map(n => n.name).join(' › ') || 'Accueil';
+/** Création dans un dossier précis (depuis Fichiers, l'accueil, le bureau). */
 export function newFile(type, pid) {
-  const parent = pid && D.state.N[pid] && pid !== 'trash' ? pid : D.state.N[DEFAULT_PARENT[type]] ? DEFAULT_PARENT[type] : 'documents';
-  const fields = { doc: { html: '' }, sheet: { cells: {} }, pres: { slides: [{ title: '', body: '' }] }, note: { text: '', autoName: true } }[type] || {};
-  return D.fs.mk(type, parent, NEW_NAMES[type], fields);
+  const parent = pid && D.state.N[pid] && pid !== 'trash' && !D.fs.inTrash(pid) ? pid : 'documents';
+  return D.fs.mk(type, parent, NEW_NAMES[type], FIELDS(type));
+}
+/** Dossier par défaut d'un type, s'il existe encore. */
+export function defaultFolder(type) {
+  const id = D.state.cfg.folders?.[type];
+  return id && D.state.N[id] && D.state.N[id].type === 'folder' && !D.fs.inTrash(id) ? id : null;
+}
+/** Création depuis une application : dossier par défaut, ou question si ce dossier n'existe plus. */
+export function newFromApp(type, cb) {
+  const create = (pid, asked) => {
+    const id = D.fs.mk(type, pid, NEW_NAMES[type], FIELDS(type));
+    if (asked) toast(`Créé dans ${pathLabel(pid)}`, 'Dossier par défaut', () => { D.state.cfg.folders[type] = pid; save(); toast(`« ${D.state.N[pid].name} » est maintenant le dossier des ${KIND_LABEL[type].toLowerCase()}.`, null, null, 'left'); }, 'left');
+    else toast(`Créé dans ${pathLabel(pid)}`, null, null, 'left');
+    cb && cb(id);
+    return id;
+  };
+  const pid = defaultFolder(type);
+  if (pid) return create(pid, false);
+  pickFolder(`Où enregistrer ce nouveau fichier ? Le dossier ${KIND_LABEL[type]} n’existe plus.`, [], p => create(p, true), 'Enregistrer ici');
+  return null;
 }
 export async function exportIds(ids) {
   const files = [];

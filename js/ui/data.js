@@ -1,14 +1,14 @@
 // CayuOS · liaison moteur ↔ stockage : chargement, migration, enregistrement, contenus binaires.
 
 import * as db from '../storage/idb.js';
-import { createFS, seedState, migrateV1, BINARY } from '../core/fs.js';
+import { createFS, seedState, migrateV1, migrateV2, BINARY, DEFAULT_FOLDERS } from '../core/fs.js';
 import { buildCayu, readCayu, importFile, exportNode } from '../core/convert.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const D = { state: null, fs: null, persistent: true, listeners: new Set() };
 const urls = new Map();
 
-const CFG = { wall: 'cayu', theme: 'auto', dock: [], calm: false, lastBackup: null, guided: false, scale: 'auto', margin: 'auto', homeView: 'grid', homeSort: { by: 'name' }, deskSort: { by: 'name' } };
+const CFG = { wall: 'cayu', theme: 'auto', dock: [], calm: false, lastBackup: null, guided: false, scale: 'auto', margin: 'auto', homeView: 'grid', homeSort: { by: 'name' }, deskSort: { by: 'name' }, folders: { ...DEFAULT_FOLDERS }, dockSize: 'auto', cursor: true };
 
 function sampleImages() {
   const svg = s => ({ mime: 'image/svg+xml', data: new TextEncoder().encode(s) });
@@ -25,6 +25,8 @@ async function putBlobs(blobs) {
 
 function adopt(state) {
   state.cfg = Object.assign({}, CFG, state.cfg || {});
+  if (typeof state.cfg.scale === 'string' && state.cfg.scale !== 'auto') state.cfg.scale = 'auto';
+  state.cfg.folders = Object.assign({ ...DEFAULT_FOLDERS }, state.cfg.folders || {});
   state.session = state.session || [];
   D.state = state;
   D.fs = createFS(state, (kind, info) => {
@@ -42,7 +44,7 @@ export async function load() {
     if (legacy && legacy.N) {
       const m = migrateV1(legacy);
       await putBlobs(m.blobs);
-      state = m.state; migrated = true;
+      state = m.state; migrated = '0.2';
     } else {
       const s = seedState(sampleImages());
       await putBlobs(s.blobs);
@@ -51,6 +53,7 @@ export async function load() {
     await db.setState(state);
     if (migrated) db.dropLegacy();
   }
+  if ((state.v || 2) < 3) { state = migrateV2({ state }).state; await db.setState(state); migrated = migrated || '0.3'; }
   adopt(state);
   db.askPersist();
   return { migrated };
@@ -91,6 +94,16 @@ export async function importFiles(list, pid) {
   const ids = [];
   for (const f of [...list]) {
     const r = await importFile(f);
+    if (r.type === 'pres') {
+      const imgPid = D.state.N['f-images'] && !fs.inTrash('f-images') ? 'f-images' : pid;
+      for (const sl of r.fields.slides || []) {
+        if (!sl._img) continue;
+        const im = sl._img; delete sl._img;
+        const iid = fs.mk('img', imgPid, im.name, { mime: im.mime, size: im.bytes.length });
+        await db.putBlob(iid, new Blob([im.bytes], { type: im.mime }));
+        sl.img = iid;
+      }
+    }
     const id = fs.mk(r.type, pid, r.name, r.fields);
     if (r.blob) await db.putBlob(id, r.blob);
     ids.push(id);
@@ -116,7 +129,7 @@ export async function backupFile() {
   return new File([bytes], name, { type: 'application/octet-stream' });
 }
 export async function restoreFrom(file) {
-  const r = await readCayu(new Uint8Array(await file.arrayBuffer()));
+  const r = migrateV2(await readCayu(new Uint8Array(await file.arrayBuffer())));
   const keep = { ...D.state.cfg };
   await db.clearAll();
   urls.forEach(u => URL.revokeObjectURL(u)); urls.clear();

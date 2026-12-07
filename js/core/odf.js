@@ -28,15 +28,16 @@ const HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
 export const xesc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 const hesc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function pack(kind, content, styles, title) {
+function pack(kind, content, styles, title, extra = []) {
   const meta = `${HEAD}<office:document-meta ${XMLNS} office:version="1.3"><office:meta><meta:generator>CayuOS/0.2</meta:generator>${title ? `<dc:title>${xesc(title)}</dc:title>` : ''}<dc:date>${new Date().toISOString().slice(0, 19)}</dc:date></office:meta></office:document-meta>`;
-  const manifest = `${HEAD}<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${MIME[kind]}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
+  const manifest = `${HEAD}<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${MIME[kind]}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>${extra.map(e => `<manifest:file-entry manifest:full-path="${e.name}" manifest:media-type="${e.mime}"/>`).join('')}</manifest:manifest>`;
   return zip([
     { name: 'mimetype', data: MIME[kind] },
     { name: 'META-INF/manifest.xml', data: manifest },
     { name: 'content.xml', data: content },
     { name: 'styles.xml', data: styles },
     { name: 'meta.xml', data: meta },
+    ...extra.map(e => ({ name: e.name, data: e.data })),
   ]);
 }
 
@@ -327,48 +328,132 @@ export async function readOds(bytes) {
 
 /* ===================== Présentation (.odp) ===================== */
 
-const ODP_STYLES = `${HEAD}<office:document-styles ${XMLNS} office:version="1.3"><office:styles>
-<style:default-style style:family="graphic"><style:text-properties fo:font-size="18pt" style:font-name="Liberation Sans" fo:language="fr" fo:country="FR"/></style:default-style>
+/** Thèmes partagés par l'éditeur et l'export (.odp). */
+export const THEMES = {
+  sable: { name: 'Sable', bg: '#fbf3e6', ink: '#2b2622', accent: '#ff7a59' },
+  lagon: { name: 'Lagon', bg: '#0f5e63', ink: '#ffffff', accent: '#ffd36e' },
+  corail: { name: 'Corail', bg: '#ff7a59', ink: '#ffffff', accent: '#2b2622' },
+  nuit: { name: 'Nuit', bg: '#14212b', ink: '#eef3f5', accent: '#5cc8bb' },
+  papier: { name: 'Papier', bg: '#ffffff', ink: '#1d2226', accent: '#1f8f86' },
+  galet: { name: 'Galet', bg: '#e7e1d8', ink: '#2b2622', accent: '#7a6e62' },
+};
+const EXT_OF = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+const MIME_OF = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+
+/** Largeur/hauteur d'une image (PNG, JPEG, GIF, SVG) pour garder ses proportions ; 4:3 si inconnu. */
+export function imgSize(b, mime = '') {
+  try {
+    if (b[0] === 0x89 && b[1] === 0x50) return [(b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0];
+    if (b[0] === 0x47 && b[1] === 0x49) return [b[6] | b[7] << 8, b[8] | b[9] << 8];
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i < b.length) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1], len = b[i + 2] << 8 | b[i + 3];
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]];
+        i += 2 + len;
+      }
+    }
+    if (mime.includes('svg') || b[0] === 0x3c) {
+      const t = new TextDecoder().decode(b.subarray(0, 2000));
+      const vb = /viewBox="\s*[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(t);
+      if (vb) return [+vb[1], +vb[2]];
+      const w = /width="([\d.]+)/.exec(t), h = /height="([\d.]+)/.exec(t);
+      if (w && h) return [+w[1], +h[1]];
+    }
+  } catch (e) {}
+  return [4, 3];
+}
+
+function odpStyles(th) {
+  return `${HEAD}<office:document-styles ${XMLNS} office:version="1.3"><office:styles>
+<style:default-style style:family="graphic"><style:text-properties fo:font-size="18pt" style:font-name="Liberation Sans" fo:language="fr" fo:country="FR" fo:color="${th.ink}"/></style:default-style>
 </office:styles><office:automatic-styles>
 <style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0cm" fo:margin-bottom="0cm" fo:margin-left="0cm" fo:margin-right="0cm" fo:page-width="28cm" fo:page-height="15.75cm" style:print-orientation="landscape"/></style:page-layout>
-<style:style style:name="Mdp1" style:family="drawing-page"><style:drawing-page-properties draw:background-size="full" draw:fill="solid" draw:fill-color="#ffffff"/></style:style>
+<style:style style:name="Mdp1" style:family="drawing-page"><style:drawing-page-properties draw:background-size="full" draw:fill="solid" draw:fill-color="${th.bg}"/></style:style>
 </office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="PM1" draw:style-name="Mdp1"/></office:master-styles></office:document-styles>`;
+}
 
-/** slides: [{title, body}] (body = lignes séparées par \n) */
-export function writeOdp(slides) {
+/**
+ * slides: [{title, body, img?, layout?}] (body = lignes séparées par \n ; layout 'title' = diapositive de titre)
+ * opts: {theme, images: {id: {bytes, mime}}}
+ */
+export function writeOdp(slides, opts = {}) {
+  const th = THEMES[opts.theme] || THEMES.papier;
+  const images = opts.images || {};
   const list = slides && slides.length ? slides : [{ title: '', body: '' }];
+  const extra = [];
+  const pic = {};
+  const frame = (x, y, w, h, inner, cls) => `<draw:frame draw:style-name="gr1"${cls ? ` presentation:class="${cls}"` : ''} svg:x="${x}cm" svg:y="${y}cm" svg:width="${w}cm" svg:height="${h}cm">${inner}</draw:frame>`;
   const pages = list.map((s, i) => {
     const lines = String(s.body || '').split('\n').filter(l => l.trim());
-    return `<draw:page draw:name="page${i + 1}" draw:master-page-name="Default">
-<draw:frame draw:style-name="gr1" presentation:class="title" svg:x="1.4cm" svg:y="0.9cm" svg:width="25.2cm" svg:height="2.8cm"><draw:text-box><text:p text:style-name="P_t">${xesc(s.title || '')}</text:p></draw:text-box></draw:frame>
-<draw:frame draw:style-name="gr1" presentation:class="outline" svg:x="1.4cm" svg:y="4.2cm" svg:width="25.2cm" svg:height="10.4cm"><draw:text-box>${lines.length ? `<text:list text:style-name="L1">${lines.map(l => `<text:list-item><text:p>${xesc(l)}</text:p></text:list-item>`).join('')}</text:list>` : '<text:p/>'}</draw:text-box></draw:frame>
-</draw:page>`;
+    const im = s.img && images[s.img];
+    let body = '';
+    if (s.layout === 'title') {
+      body += frame(2, 4.6, 24, 3.4, `<draw:text-box><text:p text:style-name="P_tt">${xesc(s.title || '')}</text:p></draw:text-box>`, 'title');
+      body += `<draw:rect draw:style-name="gr_acc" svg:x="12.5cm" svg:y="8.3cm" svg:width="3cm" svg:height="0.22cm"/>`;
+      body += frame(2, 8.9, 24, 3, `<draw:text-box>${lines.map(l => `<text:p text:style-name="P_st">${xesc(l)}</text:p>`).join('') || '<text:p/>'}</draw:text-box>`, 'subtitle');
+    } else {
+      const bodyW = im ? 13.2 : 25.2;
+      body += frame(1.4, 0.9, 25.2, 2.6, `<draw:text-box><text:p text:style-name="P_t">${xesc(s.title || '')}</text:p></draw:text-box>`, 'title');
+      body += `<draw:rect draw:style-name="gr_acc" svg:x="1.6cm" svg:y="3.55cm" svg:width="2.4cm" svg:height="0.2cm"/>`;
+      body += frame(1.4, 4.3, bodyW, 10.3, `<draw:text-box>${lines.length ? `<text:list text:style-name="L1">${lines.map(l => `<text:list-item><text:p text:style-name="P_b">${xesc(l)}</text:p></text:list-item>`).join('')}</text:list>` : '<text:p/>'}</draw:text-box>`, 'outline');
+      if (im) {
+        if (!pic[s.img]) {
+          const ext = EXT_OF[im.mime] || 'png';
+          pic[s.img] = `Pictures/image${Object.keys(pic).length + 1}.${ext}`;
+          extra.push({ name: pic[s.img], data: im.bytes, mime: im.mime });
+        }
+        const [iw, ih] = imgSize(im.bytes, im.mime);
+        const maxW = 10.8, maxH = 9.6;
+        const k = Math.min(maxW / iw, maxH / ih);
+        const w = +(iw * k).toFixed(2), h = +(ih * k).toFixed(2);
+        body += frame(+(15.6 + (maxW - w) / 2).toFixed(2), +(4.6 + (maxH - h) / 2).toFixed(2), w, h, `<draw:image xlink:href="${pic[s.img]}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>`);
+      }
+    }
+    return `<draw:page draw:name="page${i + 1}" draw:master-page-name="Default">${body}</draw:page>`;
   }).join('');
   const content = `${HEAD}<office:document-content ${XMLNS} office:version="1.3"><office:automatic-styles>
 <style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="none" draw:auto-grow-height="false" fo:padding="0.2cm"/></style:style>
-<style:style style:name="P_t" style:family="paragraph"><style:text-properties fo:font-size="34pt" fo:font-weight="bold"/></style:style>
-<text:list-style style:name="L1"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0cm" text:min-label-width="0.7cm"/><style:text-properties fo:font-size="100%"/></text:list-level-style-bullet></text:list-style>
+<style:style style:name="gr_acc" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="${th.accent}"/></style:style>
+<style:style style:name="P_t" style:family="paragraph"><style:text-properties fo:font-size="32pt" fo:font-weight="bold" fo:color="${th.ink}"/></style:style>
+<style:style style:name="P_tt" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="44pt" fo:font-weight="bold" fo:color="${th.ink}"/></style:style>
+<style:style style:name="P_st" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="22pt" fo:color="${th.ink}"/></style:style>
+<style:style style:name="P_b" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.25cm"/><style:text-properties fo:font-size="20pt" fo:color="${th.ink}"/></style:style>
+<text:list-style style:name="L1"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0cm" text:min-label-width="0.8cm"/><style:text-properties fo:font-size="100%" fo:color="${th.accent}"/></text:list-level-style-bullet></text:list-style>
 </office:automatic-styles><office:body><office:presentation>${pages}</office:presentation></office:body></office:document-content>`;
-  return pack('odp', content, ODP_STYLES, list[0].title);
+  return pack('odp', content, odpStyles(th), list[0].title, extra);
 }
 
+/** .odp → [{title, body, layout?, _img?: {name, bytes, mime}}] */
 export async function readOdp(bytes) {
   const files = await unzip(bytes);
   if (!files.has('content.xml')) throw new Error('Pas une présentation OpenDocument');
   const c = X(text(files.get('content.xml')));
   const slides = [];
   for (const page of c.getElementsByTagNameNS(NS.draw, 'page')) {
-    let title = null;
+    let title = null, sub = null, img = null;
     const blocks = [];
     for (const fr of page.getElementsByTagNameNS(NS.draw, 'frame')) {
       if (fr.parentElement && fr.parentElement.localName === 'notes') continue;
       const cls = at(fr, 'presentation', 'class');
+      const image = first(fr, 'draw', 'image');
+      if (image && !img) {
+        const href = at(image, 'xlink', 'href') || '';
+        const data = files.get(href.replace(/^\.\//, ''));
+        if (data) { const ext = (href.split('.').pop() || 'png').toLowerCase(); img = { name: href.split('/').pop(), bytes: data, mime: MIME_OF[ext] || 'image/png' }; }
+        continue;
+      }
       const ps = [...fr.getElementsByTagNameNS(NS.text, 'p')].map(p => p.textContent.trim()).filter(Boolean);
       if (cls === 'title' && title == null) title = ps.join(' ');
+      else if (cls === 'subtitle') sub = ps;
       else if (!/^(notes|page-number|date-time|footer|header)$/.test(cls || '') && ps.length) blocks.push(ps);
     }
     if (title == null) title = blocks.length ? blocks.shift().join(' ') : '';
-    slides.push({ title, body: blocks.flat().join('\n') });
+    const sl = { title, body: (sub || blocks.flat()).join('\n') };
+    if (sub) sl.layout = 'title';
+    if (img) sl._img = img;
+    slides.push(sl);
   }
   return slides.length ? slides : [{ title: '', body: '' }];
 }

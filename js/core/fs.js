@@ -2,6 +2,9 @@
 
 export const ROOT = 'root';
 export const SYS = ['root', 'bureau', 'documents', 'telechargements'];
+/** Dossiers proposés par défaut (supprimables) et dossier d'enregistrement par type. */
+export const DEFAULT_FOLDERS = { note: 'f-notes', doc: 'f-textes', sheet: 'f-classeurs', pres: 'f-presentations' };
+const STD = [['f-textes', 'Textes'], ['f-classeurs', 'Classeurs'], ['f-presentations', 'Présentations'], ['f-notes', 'Notes'], ['f-images', 'Images'], ['f-musique', 'Musique']];
 export const TRASH = 'trash';
 export const BINARY = ['img', 'audio', 'video', 'pdf', 'file'];
 export const EXT = { doc: 'odt', sheet: 'ods', pres: 'odp', note: 'txt' };
@@ -159,26 +162,26 @@ export function seedState(samples = {}) {
   let k = 0;
   const N = {};
   const add = (id, name, type, parent, x = {}) => { N[id] = { id, name, type, parent, mtime: t0 - (k++) * 3.6e6 * 5, ...x }; return id; };
-  add('root', 'Mes fichiers', 'folder', null);
+  add('root', 'Accueil', 'folder', null);
   add('bureau', 'Bureau', 'folder', 'root');
-  add('documents', 'Documents', 'folder', 'root');
+  add('documents', 'Mes fichiers', 'folder', 'root');
   add('telechargements', 'Téléchargements', 'folder', 'root');
-  add('f-images', 'Images', 'folder', 'documents');
-  add('f-musique', 'Musique', 'folder', 'documents');
-  add('f-notes', 'Notes', 'folder', 'documents');
+  STD.forEach(([id, name]) => add(id, name, 'folder', 'documents'));
   add(nid(), 'Idées CayuOS.odt', 'doc', 'bureau', { html: '<h1>Idées pour CayuOS</h1><p>Un bureau calme, qui tient dans la poche. Les fichiers ne quittent jamais le téléphone.</p><h2>À tester cette semaine</h2><ul><li>Souris Bluetooth avec AssistiveTouch</li><li>Raccourcis clavier qui n’entrent pas en conflit avec iOS</li><li>Recopie d’écran sur le moniteur du salon</li></ul><blockquote><p>Peu d’applications, mais bien faites.</p></blockquote>' });
   add(nid(), 'Liste de courses.ods', 'sheet', 'bureau', { cells: { A1: 'Article', B1: 'Quantité', C1: 'Prix unitaire', D1: 'Total', A2: 'Pain', B2: '2', C2: '1,40', D2: '=B2*C2', A3: 'Tomates', B3: '1', C3: '3,20', D3: '=B3*C3', A4: 'Café', B4: '1', C4: '6,90', D4: '=B4*C4', A5: 'Pommes', B5: '6', C5: '0,45', D5: '=B5*C5', A7: 'Total', D7: '=SOMME(D2:D5)' } });
   const v = add(nid(), 'Voyage Lisbonne', 'folder', 'documents');
   add(nid(), 'Notes de voyage.odt', 'doc', v, { html: '<h1>Lisbonne, mars</h1><p>Arrivée jeudi soir, quartier de l’Alfama. Prévoir de bonnes chaussures : ça monte.</p><h2>Envies</h2><ol><li>Tram 28 tôt le matin</li><li>Belém et ses pastéis</li><li>Coucher de soleil au Miradouro da Senhora do Monte</li></ol>' });
   add(nid(), 'Budget voyage.ods', 'sheet', v, { cells: { A1: 'Poste', B1: 'Montant', A2: 'Avion', B2: '186', A3: 'Logement', B3: '420', A4: 'Repas', B4: '240', A5: 'Transports', B5: '45', A7: 'Total', B7: '=SOMME(B2:B5)', A8: 'Par jour (5 j)', B8: '=B7/5' } });
-  add(nid(), 'Budget décembre.ods', 'sheet', 'documents', { cells: { A1: 'Poste', B1: 'Prévu', C1: 'Réel', D1: 'Écart', A2: 'Loyer', B2: '850', C2: '850', D2: '=C2-B2', A3: 'Courses', B3: '320', C3: '298', D3: '=C3-B3', A4: 'Transport', B4: '75', C4: '75', D4: '=C4-B4', A5: 'Loisirs', B5: '120', C5: '164', D5: '=C5-B5', A6: 'Cadeaux', B6: '200', C6: '236', D6: '=C6-B6', A8: 'Total', B8: '=SOMME(B2:B6)', C8: '=SOMME(C2:C6)', D8: '=C8-B8', A9: 'Plus grosse dépense', C9: '=MAX(C2:C6)', A10: 'Moyenne par poste', C10: '=MOYENNE(C2:C6)' } });
-  add(nid(), 'Lettre au propriétaire.odt', 'doc', 'documents', { html: '<p>Madame, Monsieur,</p><p>Je vous informe que le radiateur de la chambre ne chauffe plus depuis lundi. Pourriez-vous faire intervenir un chauffagiste dans les prochains jours ?</p><p>Je reste disponible en semaine après 18 h pour lui ouvrir.</p><p>Bien cordialement,</p>' });
-  add(nid(), 'Pitch CayuOS.odp', 'pres', 'documents', { slides: [{ title: 'CayuOS', body: 'Un vrai poste de travail dans la poche\nSans ordinateur, sans cloud' }, { title: 'Pour qui ?', body: 'Étudiants et nomades\nFamilles sans ordinateur\nDépannage à l’hôtel ou en coworking' }] });
+  add(nid(), 'Budget décembre.ods', 'sheet', 'f-classeurs', { cells: { A1: 'Poste', B1: 'Prévu', C1: 'Réel', D1: 'Écart', A2: 'Loyer', B2: '850', C2: '850', D2: '=C2-B2', A3: 'Courses', B3: '320', C3: '298', D3: '=C3-B3', A4: 'Transport', B4: '75', C4: '75', D4: '=C4-B4', A5: 'Loisirs', B5: '120', C5: '164', D5: '=C5-B5', A6: 'Cadeaux', B6: '200', C6: '236', D6: '=C6-B6', A8: 'Total', B8: '=SOMME(B2:B6)', C8: '=SOMME(C2:C6)', D8: '=C8-B8', A9: 'Plus grosse dépense', C9: '=MAX(C2:C6)', A10: 'Moyenne par poste', C10: '=MOYENNE(C2:C6)' } });
+  add(nid(), 'Lettre au propriétaire.odt', 'doc', 'f-textes', { html: '<p>Madame, Monsieur,</p><p>Je vous informe que le radiateur de la chambre ne chauffe plus depuis lundi. Pourriez-vous faire intervenir un chauffagiste dans les prochains jours ?</p><p>Je reste disponible en semaine après 18 h pour lui ouvrir.</p><p>Bien cordialement,</p>' });
+  const pitch = add(nid(), 'Pitch CayuOS.odp', 'pres', 'f-presentations', { theme: 'lagon', slides: [{ layout: 'title', title: 'CayuOS', body: 'Un vrai poste de travail dans la poche' }, { title: 'Pour qui ?', body: 'Étudiants et nomades\nFamilles sans ordinateur\nDépannage à l’hôtel ou en coworking' }, { title: 'Nos fichiers restent ici', body: 'Aucun cloud\nSauvegarde .cayu\nFormats LibreOffice' }] });
   add(nid(), 'Idées de cadeaux.txt', 'note', 'f-notes', { text: 'Idées de cadeaux\n\n- Maman : un livre de cuisine portugaise\n- Léo : un casque audio\n- Pour moi : un adaptateur USB-C vers HDMI', autoName: true });
   add(nid(), 'Mots de passe Wi-Fi.txt', 'note', 'f-notes', { text: 'Wi-Fi\n\nCoworking : demander à l’accueil\nChez Julie : sur le frigo', autoName: true });
   const blobs = {};
   for (const [name, s] of Object.entries(samples)) { const id = add(nid(), name, 'img', 'f-images', { mime: s.mime, size: s.data.length }); blobs[id] = s; }
-  return { state: { v: 2, N, cfg: {}, session: [] }, blobs };
+  const firstImg = Object.keys(blobs)[0];
+  if (firstImg) N[pitch].slides[2].img = firstImg;
+  return { state: { v: 3, N, cfg: {}, session: [] }, blobs };
 }
 
 /** Migration des données de la 0.1 (localStorage) vers la 0.2. Renvoie {state, blobs}. */
@@ -213,5 +216,23 @@ export function migrateV1(old) {
   const cfg = { ...(old.cfg || {}) };
   delete cfg.photo;
   if (cfg.wall === 'photo') cfg.wall = 'cayu';
-  return { state: { v: 2, N, cfg, session: [] }, blobs };
+  return migrateV2({ state: { v: 2, N, cfg, session: [] }, blobs });
+}
+
+/** Migration 0.2 → 0.3 : « Accueil » et « Mes fichiers », dossiers par type. Les fichiers ne bougent pas. */
+export function migrateV2(r) {
+  const st = r.state;
+  if ((st.v || 2) >= 3) return r;
+  const N = st.N;
+  if (N.root && N.root.name === 'Mes fichiers') N.root.name = 'Accueil';
+  if (N.documents && N.documents.name === 'Documents') N.documents.name = 'Mes fichiers';
+  const taken = new Set(Object.values(N).filter(n => n.parent === 'documents').map(n => n.name.toLowerCase()));
+  STD.forEach(([id, name]) => {
+    if (N[id]) return;
+    let nm = name, i = 2;
+    while (taken.has(nm.toLowerCase())) nm = `${name} ${i++}`;
+    N[id] = { id, name: nm, type: 'folder', parent: 'documents', mtime: Date.now() };
+  });
+  st.v = 3;
+  return r;
 }

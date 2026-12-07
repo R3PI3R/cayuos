@@ -1,8 +1,8 @@
 // CayuOS · tests du moteur. Ouvrir tests/index.html dans un navigateur (servi en http).
 import { zip, unzip, crc32, text } from '../js/core/zip.js';
 import { ev, fmt, shiftFormula, toOpenFormula, fromOpenFormula } from '../js/core/formulas.js';
-import { writeOdt, readOdt, writeOds, readOds, writeOdp, readOdp } from '../js/core/odf.js';
-import { createFS, seedState, migrateV1, typeFor } from '../js/core/fs.js';
+import { writeOdt, readOdt, writeOds, readOds, writeOdp, readOdp, imgSize, THEMES } from '../js/core/odf.js';
+import { createFS, seedState, migrateV1, migrateV2, typeFor, DEFAULT_FOLDERS } from '../js/core/fs.js';
 import { buildCayu, readCayu, parseCsv, importFile } from '../js/core/convert.js';
 
 const results = [];
@@ -58,6 +58,16 @@ export async function run() {
   // .odp
   const slides = [{ title: 'CayuOS', body: 'Ligne 1\nLigne 2' }, { title: 'Deux', body: '' }];
   eq('odp : aller-retour', await readOdp(writeOdp(slides)), slides);
+  const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHxkzIAMAvJ8L9ZsaUz8AAAAASUVORK5CYII='), c => c.charCodeAt(0));
+  eq('taille d’une image PNG', imgSize(png, 'image/png'), [2, 1]);
+  const odpImg = writeOdp([{ layout: 'title', title: 'Titre', body: 'Sous-titre' }, { title: 'Avec image', body: 'Point', img: 'i1' }], { theme: 'nuit', images: { i1: { bytes: png, mime: 'image/png' } } });
+  const odpFiles = await unzip(odpImg);
+  ok('odp : image incluse', odpFiles.has('Pictures/image1.png'));
+  ok('odp : image déclarée', text(odpFiles.get('META-INF/manifest.xml')).includes('Pictures/image1.png'));
+  ok('odp : couleur du thème', text(odpFiles.get('styles.xml')).includes(THEMES.nuit.bg));
+  const backOdp = await readOdp(odpImg);
+  eq('odp : diapositive de titre', [backOdp[0].layout, backOdp[0].title, backOdp[0].body], ['title', 'Titre', 'Sous-titre']);
+  eq('odp : image relue', [...backOdp[1]._img.bytes], [...png]);
 
   // arborescence
   const seed = seedState({ 'a.svg': { mime: 'image/svg+xml', data: new Uint8Array([60]) } });
@@ -85,11 +95,22 @@ export async function run() {
   const imp2 = await importFile(new File(['abc'], 'Rapport.docx'));
   eq('format inconnu gardé tel quel', imp2.type, 'file');
 
+  // organisation 0.3
+  const fresh = seedState({});
+  eq('accueil et mes fichiers', [fresh.state.N.root.name, fresh.state.N.documents.name], ['Accueil', 'Mes fichiers']);
+  ok('dossiers par type', Object.values(DEFAULT_FOLDERS).every(id => fresh.state.N[id] && fresh.state.N[id].parent === 'documents'));
+  const v2 = { state: { v: 2, N: { root: { id: 'root', name: 'Mes fichiers', type: 'folder', parent: null }, bureau: { id: 'bureau', name: 'Bureau', type: 'folder', parent: 'root' }, documents: { id: 'documents', name: 'Documents', type: 'folder', parent: 'root' }, telechargements: { id: 'telechargements', name: 'Téléchargements', type: 'folder', parent: 'root' }, u: { id: 'u', name: 'Textes', type: 'folder', parent: 'documents' }, d: { id: 'd', name: 'Lettre.odt', type: 'doc', parent: 'documents', html: '' } }, cfg: {} } };
+  const m3 = migrateV2(v2).state;
+  eq('migration 0.3 : noms', [m3.N.root.name, m3.N.documents.name, m3.v], ['Accueil', 'Mes fichiers', 3]);
+  eq('migration 0.3 : dossier existant gardé, nouveau renommé', [m3.N.u.name, m3.N['f-textes'].name], ['Textes', 'Textes 2']);
+  eq('migration 0.3 : fichiers non déplacés', m3.N.d.parent, 'documents');
+
   // migration 0.1
   const old = { N: { bureau: { id: 'bureau', name: 'Bureau', type: 'folder', parent: null }, documents: { id: 'documents', name: 'Documents', type: 'folder', parent: null }, images: { id: 'images', name: 'Images', type: 'folder', parent: null }, x: { id: 'x', name: 'Lettre.odt', type: 'doc', parent: 'documents', content: '<p>Hello</p>' }, y: { id: 'y', name: 'P.svg', type: 'img', parent: 'images', src: 'data:image/svg+xml,%3Csvg%2F%3E' } }, cfg: { wall: 'aube' } };
   const mg = migrateV1(old);
   eq('migration : contenu du document', mg.state.N.x.html, '<p>Hello</p>');
-  eq('migration : Images dans Documents', mg.state.N['f-images'].parent, 'documents');
+  eq('migration : Images dans Mes fichiers', mg.state.N['f-images'].parent, 'documents');
+  eq('migration 0.1 : arrive en 0.3', [mg.state.v, mg.state.N.documents.name], [3, 'Mes fichiers']);
   eq('migration : image convertie', new TextDecoder().decode(mg.blobs.y.data), '<svg/>');
   eq('migration : réglages gardés', mg.state.cfg.wall, 'aube');
 
@@ -99,16 +120,19 @@ export async function run() {
   const cay = await buildCayu(st, async id => (blobs[id] ? new Blob([blobs[id].data]) : null));
   const files = await unzip(cay);
   ok('.cayu : contient cayu.json', files.has('cayu.json'));
-  ok('.cayu : chemins lisibles', [...files.keys()].some(k => k === 'Mes fichiers/Documents/Budget décembre.ods'), [...files.keys()].join(' | '));
+  ok('.cayu : chemins lisibles', [...files.keys()].some(k => k === 'Accueil/Mes fichiers/Classeurs/Budget décembre.ods'), [...files.keys()].join(' | '));
   const restored = await readCayu(cay);
   eq('.cayu : même nombre d’éléments', Object.keys(restored.state.N).length, Object.keys(st.N).length);
   const bid = Object.keys(seed.blobs)[0];
   eq('.cayu : image restaurée', [...restored.blobs[bid].data], [...seed.blobs[bid].data]);
   const bud = Object.values(st.N).find(n => n.name === 'Budget décembre.ods');
   eq('.cayu : classeur restauré', restored.state.N[bud.id].cells.C10, '=MOYENNE(C2:C6)');
+  const pr = Object.values(st.N).find(n => n.type === 'pres');
+  eq('.cayu : diapositives et liens vers les images', restored.state.N[pr.id].slides, pr.slides);
+  eq('.cayu : version de l’organisation', restored.state.v, 3);
   let refused = false;
   try { await readCayu(zip([{ name: 'x.txt', data: 'x' }])); } catch (e) { refused = true; }
   ok('.cayu : fichier étranger refusé', refused);
 
-  return { results, samples: { odt, ods: writeOds(st.N[bud.id].cells), odp: writeOdp(st.N[Object.keys(st.N).find(k => st.N[k].type === 'pres')].slides), cayu: cay } };
+  return { results, samples: { odt, ods: writeOds(st.N[bud.id].cells), odp: odpImg, cayu: cay } };
 }

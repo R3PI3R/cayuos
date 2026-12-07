@@ -53,7 +53,15 @@ export async function importFile(file, name = file.name) {
 export async function exportNode(n, getBlob) {
   if (n.type === 'doc') return { data: writeOdt(n.html || '', n.name.replace(/\.odt$/i, '')), mime: MIME.odt, filename: withExt(n.name, 'doc') };
   if (n.type === 'sheet') return { data: writeOds(n.cells || {}), mime: MIME.ods, filename: withExt(n.name, 'sheet') };
-  if (n.type === 'pres') return { data: writeOdp(n.slides || []), mime: MIME.odp, filename: withExt(n.name, 'pres') };
+  if (n.type === 'pres') {
+    const images = {};
+    for (const sl of n.slides || []) {
+      if (!sl.img || images[sl.img]) continue;
+      const b = await getBlob(sl.img);
+      if (b) images[sl.img] = { bytes: new Uint8Array(await b.arrayBuffer()), mime: b.type || 'image/png' };
+    }
+    return { data: writeOdp(n.slides || [], { theme: n.theme, images }), mime: MIME.odp, filename: withExt(n.name, 'pres') };
+  }
   if (n.type === 'note') return { data: new TextEncoder().encode(n.text || ''), mime: 'text/plain;charset=utf-8', filename: withExt(n.name, 'note') };
   if (BINARY.includes(n.type)) {
     const b = await getBlob(n.id);
@@ -80,7 +88,8 @@ export async function buildCayu(state, getBlob) {
   const nodes = {};
   for (const n of Object.values(N)) {
     const meta = { ...n };
-    delete meta.html; delete meta.cells; delete meta.text; delete meta.slides;
+    delete meta.html; delete meta.cells; delete meta.text;
+    if (n.type !== 'pres') delete meta.slides; // les diapositives gardent leurs liens vers les images
     nodes[n.id] = meta;
     if (n.type === 'folder') continue;
     let p = (n.trash ? 'Corbeille/' + n.name : pathOf(n.id));
@@ -91,7 +100,7 @@ export async function buildCayu(state, getBlob) {
     entries.push({ name: p, data: f.data });
     paths[n.id] = p;
   }
-  const manifest = { app: 'CayuOS', format: 'cayu', version: 1, created: new Date().toISOString(), nodes, paths, cfg: state.cfg || {} };
+  const manifest = { app: 'CayuOS', format: 'cayu', version: 1, stateVersion: state.v || 2, created: new Date().toISOString(), nodes, paths, cfg: state.cfg || {} };
   entries.unshift({ name: 'cayu.json', data: JSON.stringify(manifest, null, 1) });
   entries.splice(1, 0, { name: 'LISEZMOI.txt', data: 'Sauvegarde CayuOS.\nPour la restaurer : CayuOS › Paramètres › Restaurer une sauvegarde.\nPour récupérer vos fichiers sans CayuOS : renommez ce fichier en .zip et ouvrez-le.\n' });
   return zip(entries);
@@ -114,7 +123,7 @@ export async function readCayu(bytes) {
       try {
         if (n.type === 'doc') n.html = await readOdt(data);
         else if (n.type === 'sheet') n.cells = await readOds(data);
-        else if (n.type === 'pres') n.slides = await readOdp(data);
+        else if (n.type === 'pres') { if (!Array.isArray(n.slides)) n.slides = (await readOdp(data)).map(({ _img, ...sl }) => sl); }
         else if (n.type === 'note') n.text = text(data);
         else { blobs[id] = { mime: n.mime || 'application/octet-stream', data }; n.size = data.length; }
       } catch (e) { n.type = 'file'; blobs[id] = { mime: 'application/octet-stream', data }; }
@@ -122,5 +131,5 @@ export async function readCayu(bytes) {
     N[id] = n;
   }
   for (const s of SYS) if (!N[s]) throw new Error('Sauvegarde incomplète.');
-  return { state: { v: 2, N, cfg: m.cfg || {}, session: [] }, blobs };
+  return { state: { v: m.stateVersion || 2, N, cfg: m.cfg || {}, session: [] }, blobs };
 }
