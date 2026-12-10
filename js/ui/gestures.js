@@ -18,7 +18,7 @@ const swallowClick = () => (suppressClick = Date.now() + 350);
 function dropTargetAt(x, y, ids) {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
-  const t = el.closest('[data-drop],.win,.dock,.mb,.dd,.lp');
+  const t = el.closest('[data-drop],.win,.dd,.lp,.etoile,.e-cayu');
   if (!t || !t.dataset.drop) return null;
   const id = t.dataset.drop;
   if (id === 'trash') return { el: t, id };

@@ -49,7 +49,6 @@ export function hydrateCayu(root = document) {
 }
 
 /* ---------- dossiers ---------- */
-export const DOSSIER_TEINTE = { bureau: 'galet', documents: 'jade', telechargements: 'sable', 'f-notes': 'sable', 'f-textes': 'sable', 'f-images': 'petale', 'f-musique': 'petale' };
 export const dossier = (s = 56, teinte = 'jade') => `<svg class="dossier d-${teinte}" viewBox="0 0 64 52" width="${s}" height="${Math.round(s * 52 / 64)}" aria-hidden="true"><path class="d-onglet" d="M4 10Q4 6 8 6H24Q27 6 29 9L31 12H56Q60 12 60 16V44Q60 48 56 48H8Q4 48 4 44Z"/><rect class="d-corps" x="4" y="17" width="56" height="31" rx="6"/></svg>`;
 
 /* ---------- boutons de fenêtre (galets) ---------- */

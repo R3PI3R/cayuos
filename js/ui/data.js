@@ -4,10 +4,12 @@ import * as db from '../storage/idb.js';
 import { createFS, seedState, migrateV1, migrateV2, BINARY, DEFAULT_FOLDERS } from '../core/fs.js';
 import { buildCayu, readCayu, importFile, exportNode } from '../core/convert.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 export const D = { state: null, fs: null, persistent: true, listeners: new Set() };
 const urls = new Map();
 
+/** Applis épinglées par défaut au dock en étoile, de la plus proche de Cayu à la plus éloignée. */
+export const PINS_DEFAUT = ['files', 'notes', 'text', 'sheet', 'web', 'photos', 'audio', 'settings'];
 const CFG = { wall: 'cayu', theme: 'auto', dock: [], calm: false, lastBackup: null, guided: false, scale: 'auto', margin: 'auto', homeView: 'grid', homeSort: { by: 'name' }, deskSort: { by: 'name' }, folders: { ...DEFAULT_FOLDERS }, dockSize: 'auto', cursor: true };
 
 function sampleImages() {
@@ -28,6 +30,8 @@ function adopt(state) {
   if (typeof state.cfg.scale === 'string' && state.cfg.scale !== 'auto') state.cfg.scale = 'auto';
   state.cfg.folders = Object.assign({ ...DEFAULT_FOLDERS }, state.cfg.folders || {});
   state.session = state.session || [];
+  // 0.5 : applis épinglées au dock en étoile (liste par défaut du brief + applis ajoutées à l'ancien dock)
+  if (!Array.isArray(state.cfg.pins)) state.cfg.pins = [...PINS_DEFAUT, ...(state.cfg.dock || []).filter(k => !PINS_DEFAUT.includes(k))];
   D.state = state;
   D.fs = createFS(state, (kind, info) => {
     if (kind === 'purge') { info.ids.forEach(revoke); db.delBlobs(info.ids).catch(() => {}); }

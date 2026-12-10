@@ -3,7 +3,7 @@
 import { D, hydrate, shareFile, fileFor, copyBlobs, emit, save } from './data.js';
 import { LABEL, BINARY } from '../core/fs.js';
 import { ev, fmt, COLS } from '../core/formulas.js';
-import { cayu, dossier, DOSSIER_TEINTE, appIcon, TEINTE } from './look.js';
+import { cayu, dossier, appIcon, TEINTE } from './look.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -48,7 +48,15 @@ export const subOf = n => {
   return fsize(D.fs.sizeOf(n));
 };
 
-const FOLDER = (s, id) => dossier(s, DOSSIER_TEINTE[id] || 'jade');
+/** Dossiers jaune sable par défaut ; chaque dossier peut prendre une autre couleur de la charte (0.5). */
+export const COULEURS_DOSSIER = [['sable', 'Jaune sable'], ['jade', 'Jade'], ['galet', 'Galet'], ['petale', 'Pétale']];
+const FOLDER = (s, id) => dossier(s, D.state.N[id]?.tint || 'sable');
+/** Élément de menu « Couleur » pour des dossiers (grisé si la sélection contient autre chose). */
+export function menuCouleur(ids) {
+  const ok = ids.length && ids.every(i => D.state.N[i]?.type === 'folder');
+  const cur = ok && ids.length === 1 ? (D.state.N[ids[0]].tint || 'sable') : null;
+  return ['Couleur', '', null, !ok, COULEURS_DOSSIER.map(([k, l]) => [(cur === k ? '✓ ' : '') + l, '', () => ids.forEach(i => D.fs.touch(i, { tint: k }))])];
+}
 const PAGE = (s, body) => `<svg width="${Math.round(s * 0.83)}" height="${s}" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3a2.5 2.5 0 0 1 2.5-2.5H26L37 11.5V45a2.5 2.5 0 0 1-2.5 2.5h-27A2.5 2.5 0 0 1 5 45z" class="pg-feuille"/><path d="M26 .5V9a2.5 2.5 0 0 0 2.5 2.5H37" class="pg-coin"/>${body}</svg>`;
 const TAG = (txt, t) => `<rect class="pg-etiq e-${t}" x="8" y="28" width="24" height="11" rx="2.5"/><text class="pg-etiq-txt" x="20" y="36.6" text-anchor="middle" font-size="7.5">${txt}</text>`;
 export function ficon(n, s = 40) {
@@ -158,7 +166,7 @@ export function pickFolder(title, exclude, cb, okLabel = 'Déplacer ici') {
 /* ---------- menus déroulants (bureau) ---------- */
 export function closeMenus(keepRoot) {
   $$('.dd').forEach(d => { if (!keepRoot || d.dataset.level !== '0') d.remove(); });
-  if (!keepRoot) $$('.mb button.open').forEach(b => b.classList.remove('open'));
+  if (!keepRoot) $$('.wmenu button.open').forEach(b => b.classList.remove('open'));
 }
 /** items: ['-', {head}, [label, kbd, fn, disabled, sub]] — sub = tableau d'items pour un sous-menu */
 export function ddEl(items, x, y, level = 0) {
@@ -191,7 +199,7 @@ export function ddEl(items, x, y, level = 0) {
 }
 export const ctx = (x, y, items) => ddEl(items, x, y);
 X.ctx = ctx;
-addEventListener('pointerdown', e => { if (!e.target.closest('.dd,.mb button')) closeMenus(); });
+addEventListener('pointerdown', e => { if (!e.target.closest('.dd,.wmenu button')) closeMenus(); });
 
 export function longPress(el, fn) {
   let t, x, y;

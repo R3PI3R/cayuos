@@ -28,6 +28,8 @@
   </header>
   <main class="hwrap">
     <div class="htitle"><button class="hback" id="hback" aria-label="Dossier parent" hidden></button><h1 id="htitle">Accueil</h1></div>
+    <div class="hsearch"><label class="h-champ"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="hq" type="search" placeholder="Rechercher partout…" aria-label="Rechercher dans vos fichiers et vos notes" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label></div>
+    <div class="hres" id="hres" role="listbox" aria-label="Résultats de recherche" hidden></div>
     <nav class="path" id="hpath" aria-label="Emplacement" hidden></nav>
     <div class="htools" id="htools"></div>
     <div class="hgrid" id="hlist"></div>
@@ -39,16 +41,10 @@
 
 <div id="os" aria-label="CayuOS">
   <div class="wall cayu" id="wall"></div>
+  <div class="horloge" id="horloge" aria-label="Heure"></div>
   <div id="scr">
     <div class="dicons" id="dicons"></div>
     <div id="wins"></div>
-    <div class="mb" id="mb">
-      <button id="mblogo" aria-label="Menu CayuOS"><span data-cayu="30"></span></button>
-      <button class="appn" id="mbapp">Bureau</button>
-      <span id="mbmenus" style="display:flex"></span>
-      <span class="clock" id="mbclock"></span>
-    </div>
-    <nav class="dock" id="dock" aria-label="Dock"></nav>
     <div class="tip" id="tip" hidden></div>
     <div class="lp" id="lp" role="dialog" aria-label="Applications"><input id="lpq" placeholder="Rechercher une application" aria-label="Rechercher une application"><div class="lpg" id="lpg"></div></div>
   </div>
@@ -56,6 +52,19 @@
   <div class="rot"><span data-cayu="96"></span><b>Tournez votre téléphone</b><p>CayuOS s’utilise en paysage. En portrait, vous retrouvez vos fichiers.</p><button class="launch" id="rotback" style="margin:6px auto 0">Revenir aux fichiers</button></div>
 </div>
 
+<!-- dock en étoile (0.5) : au-dessus des notifications et des fenêtres ; Cayu au-dessus de tout -->
+<div class="etoile" id="etoile" hidden>
+  <div class="e-voile" aria-hidden="true"></div>
+  <svg class="e-fil" id="eFil" aria-hidden="true"><line/></svg>
+  <div class="e-branche e-applis" id="eApplis" role="menu" aria-label="Applis"></div>
+  <div class="e-branche e-fenetres" id="eFenetres" role="menu" aria-label="Fenêtres ouvertes"></div>
+  <div class="e-branche e-recherche" id="eRecherche">
+    <div class="e-res" id="eRes" role="listbox" aria-label="Résultats de recherche" hidden></div>
+    <label class="e-champ" id="eChamp"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="eQ" type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+  </div>
+  <div class="e-bulle" id="eBulle" hidden></div>
+</div>
+<button class="e-cayu" id="eCayu" aria-label="Ouvrir le dock" aria-expanded="false" hidden></button>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

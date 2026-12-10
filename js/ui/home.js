@@ -1,7 +1,8 @@
 // CayuOS · interface · « Accueil » (portrait) et éditeurs plein écran
 
 import { D, on, save, estimate, importFiles, hydrate, copyBlobs } from './data.js';
-import { $, $$, esc, ic, X, APP_FOR, ficon, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash } from './common.js';
+import { chercher, resultatsHTML } from './recherche.js';
+import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures } from './gestures.js';
 
@@ -85,6 +86,7 @@ function actions(n) {
     { label: 'Déplacer vers…', icon: 'move', disabled: sys, fn: () => pickFolder('Déplacer vers…', [id], pid => { const e = D.fs.mv(id, pid); if (e) toast(e); }) },
     { label: 'Dupliquer', icon: 'copy', disabled: sys, fn: async () => { const r = D.fs.dup(id); if (r) await copyBlobs(r.pairs); } },
     { label: 'Exporter', icon: 'share', disabled: n.type === 'folder', fn: () => exportIds([id]) },
+    ...(n.type === 'folder' ? [{ label: 'Couleur…', icon: 'files', fn: () => actionSheet('Couleur du dossier', COULEURS_DOSSIER.map(([k, l]) => ({ label: ((n.tint || 'sable') === k ? '✓ ' : '') + l, fn: () => D.fs.touch(id, { tint: k }) }))) }] : []),
     { label: 'Mettre à la corbeille', icon: 'trash', danger: true, disabled: sys, fn: () => trashIds([id]) },
   ]);
 }
@@ -186,3 +188,20 @@ addEventListener('resize', fixScroll);
 addEventListener('orientationchange', () => setTimeout(fixScroll, 120));
 let raf = 0;
 on(kind => { if (kind === 'error') return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (X.mode !== 'os' && !mobileHost) renderHome(); }); });
+
+/* ---------------- recherche en portrait (0.5) ---------------- */
+// Même moteur que le dock en étoile : noms de fichiers et de dossiers, contenu des notes et des textes.
+function chercherAccueil() {
+  const q = $('#hq').value, actif = !!q.trim();
+  ['#hpath', '#htools', '#hlist'].forEach(s => $(s).classList.toggle('cache-recherche', actif));
+  const r = $('#hres'); r.hidden = !actif;
+  r.innerHTML = actif ? resultatsHTML(q, chercher(q, { max: 30, sans: ['applis', 'reglages'] })) : '';
+}
+$('#hq').addEventListener('input', chercherAccueil);
+$('#hq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#hres .r-item')?.click(); } else if (e.key === 'Escape') { $('#hq').value = ''; chercherAccueil(); } });
+$('#hres').addEventListener('click', e => {
+  const b = e.target.closest('.r-item'); if (!b) return;
+  $('#hq').value = ''; $('#hq').blur(); chercherAccueil();
+  const n = D.state.N[b.dataset.id]; if (!n) return;
+  if (n.type === 'folder') go(n.id); else open(n.id);
+});

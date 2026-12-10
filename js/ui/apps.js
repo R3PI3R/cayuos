@@ -3,7 +3,7 @@
 
 import { D, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
 import { cayu } from './look.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur } from './common.js';
 import { attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
 export { attachLasso };
 import { COLS, ROWS, ev, fmt, shiftFormula } from '../core/formulas.js';
@@ -104,6 +104,7 @@ RENDER.files = (w, b) => {
         ['Dupliquer', '', async () => { for (const i of ids) { const r = D.fs.dup(i); if (r) await copyBlobs(r.pairs); } }, ids.some(i => D.fs.isSys(i))],
         ['Déplacer vers…', '', () => pickFolder('Déplacer vers…', ids, pid => ids.forEach(i => { const err = D.fs.mv(i, pid); if (err) toast(err); })), ids.some(i => D.fs.isSys(i))],
         ['Exporter / partager…', '', () => exportIds(ids)],
+        menuCouleur(ids),
         '-',
         ['Mettre à la corbeille', '⌫', () => trashIds(ids), ids.some(i => D.fs.isSys(i))],
       ]);

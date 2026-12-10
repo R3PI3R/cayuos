@@ -2,13 +2,13 @@
 
 import { D, on, save, hydrate, copyBlobs, importFiles } from './data.js';
 import * as db from '../storage/idb.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
 import { downloadBackup } from './settings.js';
 import { appIcon, galetBtn } from './look.js';
+import { initEtoile, rendreEtoile, ouvrir as ouvrirEtoile, fermer as fermerEtoile, etoileOuverte } from './etoile.js';
 
-const BASE_DOCK = ['files', 'notes', 'text', 'sheet', 'pres', 'web'];
 const wins = [];
 let Z = 20, active = null, osOn = false, wallURL = null;
 X.dsel = new Set();
@@ -17,19 +17,16 @@ X.dsel = new Set();
 let zoom = 1;
 X.z = () => zoom;
 export const SCALES = [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15];
-export const DOCKS = [36, 40, 44, 48, 52];
 /** Détection automatique : téléphone en paysage, petite tablette, écran normal, grand écran. */
 X.autoScale = () => { const h = Math.min(innerHeight, innerWidth), wd = Math.max(innerHeight, innerWidth); return h < 460 ? 0.72 : h < 640 ? 0.85 : wd > 1800 ? 1.1 : 1; };
-X.autoDock = () => (Math.min(innerHeight, innerWidth) < 500 ? 44 : 52);
-X.dockPx = 52;
 X.applyDisplay = () => {
   const c = D.state.cfg;
   zoom = SCALES[(+c.scale || 0) - 1] || X.autoScale();
-  X.dockPx = DOCKS[(+c.dockSize || 0) - 1] || X.autoDock();
-  const os = $('#os');
+  const os = $('#os'), um = { m: '18px', l: '40px' }[c.margin] || '0px';
   os.style.setProperty('--z', zoom);
+  os.style.setProperty('--um', um);
+  document.documentElement.style.setProperty('--um', um); // marges aussi pour Cayu et le dock en étoile
   if (osOn) renderDock();
-  os.style.setProperty('--um', { m: '18px', l: '40px' }[c.margin] || '0px');
   wins.forEach(w => { if (!w.min) clampWin(w); });
 };
 const LW = () => $('#scr').offsetWidth, LH = () => $('#scr').offsetHeight;
@@ -60,13 +57,14 @@ export function launchOS() {
   osOn = true; X.mode = 'os';
   $('#home').hidden = true; $$('.toast').forEach(t => t.remove());
   $('#os').classList.add('on');
-  X.applyDisplay(); X.applyWall(); renderDock(); renderDicons(); clock(); updMenu();
+  X.applyDisplay(); X.applyWall(); renderDock(); renderDicons(); clock();
   const boot = $('#boot');
   boot.hidden = false; boot.style.opacity = '1'; $('#bootbar').style.width = '0';
   const calm = D.state.cfg.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
   requestAnimationFrame(() => requestAnimationFrame(() => ($('#bootbar').style.width = '100%')));
   setTimeout(() => {
     boot.style.opacity = '0'; setTimeout(() => (boot.hidden = true), 300);
+    $('#etoile').hidden = false; $('#eCayu').hidden = false; renderDock();
     if (!wins.length) (D.state.session || []).forEach(s => { if (!APPS[s.app] || s.app === 'guide') return; if (s.node && (!D.state.N[s.node] || D.fs.inTrash(s.node))) return; openApp(s.app, { ...s, quiet: 1 }); });
     if (!D.state.cfg.guided) openApp('guide');
     const last = D.state.cfg.lastBackup;
@@ -74,70 +72,32 @@ export function launchOS() {
   }, calm ? 150 : 950);
 }
 export function quitOS() {
-  flushAll(); saveSession(); closeMenus();
+  flushAll(); saveSession(); closeMenus(); fermerEtoile();
+  $('#etoile').hidden = true; $('#eCayu').hidden = true;
   osOn = false; X.mode = 'home';
   $('#os').classList.remove('on'); $('#home').hidden = false;
   X.renderHome?.();
 }
 $('#rotback').onclick = quitOS;
 
-function clock() { $('#mbclock').textContent = new Date().toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+function clock() { $('#horloge').textContent = new Date().toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 setInterval(clock, 15000);
 addEventListener('resize', () => { if (osOn) X.applyDisplay(); });
 
-/* ---------------- dock ---------------- */
-function dockApps() { return [...BASE_DOCK, ...D.state.cfg.dock.filter(k => APPS[k] && !BASE_DOCK.includes(k))]; }
-export function renderDock() {
-  const mins = wins.filter(w => w.min);
-  const px = X.dockPx;
-  $('#dock').innerHTML = dockApps().map(k => `<button class="di${wins.some(w => w.app === k) ? ' run' : ''}" data-app="${k}" data-t="${APPS[k].t}" aria-label="${APPS[k].t}">${appIc(k, px)}<i class="dot"></i></button>`).join('')
-    + `<button class="di" data-lp="1" data-t="Applications" aria-label="Applications"><span class="aic" style="width:${px}px;height:${px}px">${appIcon('grid', px)}</span></button>`
-    + (mins.length ? mins.map(w => `<button class="di mini" data-win="${w.id}" data-t="${esc(w.title)}" aria-label="Rouvrir ${esc(w.title)}">${appIc(w.app, Math.round(px * 0.85))}</button>`).join('') : '')
-    + `<span class="sep"></span><button class="di" data-trash="1" data-drop="trash" data-t="Corbeille" aria-label="Corbeille"><span class="aic" style="width:${px}px;height:${px}px">${appIcon('trash', px)}</span></button>`;
-}
-X.renderDock = renderDock;
-const dock = $('#dock'), tip = $('#tip');
-dock.addEventListener('click', e => {
-  const b = e.target.closest('.di'); if (!b) return;
-  tip.hidden = true;
-  if (b.dataset.lp) return toggleLP();
-  if (b.dataset.trash) return openApp('files', { cwd: 'trash' });
-  if (b.dataset.win) { const w = wins.find(x => x.id === b.dataset.win); if (w) restore(w); return; }
-  const k = b.dataset.app, ws = wins.filter(w => w.app === k);
+/* ---------------- dock en étoile (0.5) ---------------- */
+/** Ouvre une appli, ou ramène ses fenêtres au premier plan si elle est déjà ouverte. */
+function ouvrirAppli(k) {
+  const ws = wins.filter(w => w.app === k);
   if (!ws.length) return openApp(k);
   const vis = ws.filter(w => !w.min);
-  if (!vis.length) return restore(ws[0]);
-  vis.sort((a, c) => c.z - a.z).reverse().forEach(w => focus(w));
-});
-dock.addEventListener('pointerover', e => {
-  const b = e.target.closest('.di');
-  if (!b || e.pointerType !== 'mouse') return;
-  const r = b.getBoundingClientRect(), [x, y] = local(r.left + r.width / 2, r.top);
-  tip.textContent = b.dataset.t; tip.hidden = false;
-  tip.style.left = x + 'px'; tip.style.top = (y - 32) + 'px';
-});
-dock.addEventListener('pointerout', e => { if (!e.relatedTarget || !e.relatedTarget.closest?.('.di')) tip.hidden = true; });
-function dockMenu(e, b) {
-  tip.hidden = true;
-  const x = e.clientX, y = e.clientY;
-  if (b.dataset.trash) return ctx(x, y, [['Ouvrir la corbeille', '', () => openApp('files', { cwd: 'trash' })], ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length]]);
-  if (b.dataset.lp || b.dataset.win) return;
-  const k = b.dataset.app, A = APPS[k], ws = wins.filter(w => w.app === k);
-  const items = [{ head: A.t }];
-  if (k === 'files') items.push(['Nouvelle fenêtre', '', () => openApp('files', { fresh: 1 })], ['Bureau', '', () => openApp('files', { cwd: 'bureau', fresh: 1 })], ['Documents', '', () => openApp('files', { cwd: 'documents', fresh: 1 })], ['Téléchargements', '', () => openApp('files', { cwd: 'telechargements', fresh: 1 })]);
-  else if (A.type) {
-    items.push([`Nouveau ${A.noun}`, '', () => newFromApp(A.type, openNode)], ['Ouvrir…', '', () => openApp(k, { fresh: 1 })]);
-    const rec = D.fs.all(A.type).sort((a, c) => c.mtime - a.mtime).slice(0, 5);
-    if (rec.length) items.push('-', { head: 'Récents' }, ...rec.map(n => [n.name, '', () => openNode(n.id)]));
-  } else if (!A.one) items.push(['Nouvelle fenêtre', '', () => openApp(k, { fresh: 1 })]);
-  if (ws.length) items.push('-', { head: 'Fenêtres ouvertes' }, ...ws.map(w => [(w === active ? '✓ ' : '') + w.title, '', () => restore(w)]));
-  if (!BASE_DOCK.includes(k)) items.push('-', ['Retirer du dock', '', () => { D.state.cfg.dock = D.state.cfg.dock.filter(x => x !== k); save(); renderDock(); }]);
-  if (ws.length) items.push('-', ['Quitter', '', () => ws.slice().forEach(closeWin)]);
-  ctx(x, y, items);
+  if (!vis.length) return restore(ws.sort((a, c) => c.z - a.z)[0]);
+  vis.sort((a, c) => a.z - c.z).forEach(w => focus(w));
 }
-dock.addEventListener('contextmenu', e => { const b = e.target.closest('.di'); if (!b) return; e.preventDefault(); dockMenu(e, b); });
-longPress(dock, e => { const b = e.target.closest('.di'); if (b) dockMenu(e, b); });
-
+export function renderDock() { rendreEtoile(); }
+X.renderDock = renderDock;
+X.rendreEtoile = renderDock;
+const tip = $('#tip');
+initEtoile({ wins: () => wins, active: () => active, openApp, openNode: id => openNode(id), restore: w => restore(w), toggleLP: v => toggleLP(v), ouvrirAppli, emptyTrash });
 
 /* ---------------- applications (grille) ---------------- */
 function toggleLP(force) { const lp = $('#lp'); const o = force ?? !lp.classList.contains('on'); lp.classList.toggle('on', o); if (o) { $('#lpq').value = ''; renderLP(); setTimeout(() => $('#lpq').focus(), 30); } }
@@ -147,9 +107,9 @@ $('#lpq').onkeydown = e => { if (e.key === 'Enter') $('#lpg button')?.click(); }
 $('#lp').onclick = e => { const b = e.target.closest('[data-app]'); if (b) { toggleLP(false); openApp(b.dataset.app); } else if (e.target.id === 'lp' || e.target.id === 'lpg') toggleLP(false); };
 $('#lp').oncontextmenu = e => {
   const b = e.target.closest('[data-app]'); if (!b) return; e.preventDefault();
-  const k = b.dataset.app; if (BASE_DOCK.includes(k)) return;
-  const inD = D.state.cfg.dock.includes(k);
-  ctx(e.clientX, e.clientY, [[inD ? 'Retirer du dock' : 'Ajouter au dock', '', () => { D.state.cfg.dock = inD ? D.state.cfg.dock.filter(x => x !== k) : [...D.state.cfg.dock, k]; save(); renderDock(); }]]);
+  const k = b.dataset.app;
+  const inD = D.state.cfg.pins.includes(k);
+  ctx(e.clientX, e.clientY, [[inD ? 'Détacher du dock' : 'Épingler au dock', '', () => { D.state.cfg.pins = inD ? D.state.cfg.pins.filter(x => x !== k) : [...D.state.cfg.pins, k]; save(); renderDock(); }]]);
 };
 
 /* ---------------- icônes du bureau ---------------- */
@@ -166,20 +126,20 @@ dic.addEventListener('pointerdown', e => { if (e.target.closest('.dic')) blurWin
 itemGestures(dic, { item: '.dic', sel: () => X.dsel, setSel: v => { X.dsel = new Set(v); paintD(); }, open: id => openNode(id), menu: (e, el) => deskMenu(e, el) });
 attachLasso(scr, '.dic', { get: () => X.dsel, set: v => { X.dsel = v; paintD(); } }, { layer: scr, onHold: e => deskMenu(e, null) });
 twoFingerScroll(scr);
-scr.addEventListener('pointerdown', e => { if (e.target === scr || e.target === dic) { blurWins(); if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { X.dsel.clear(); paintD(); } } });
+scr.addEventListener('pointerdown', e => { if (e.target === scr || e.target === dic || e.target.closest('#wall')) fermerEtoile(); if (e.target === scr || e.target === dic) { blurWins(); if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { X.dsel.clear(); paintD(); } } });
 function deskMenu(e, d) {
   const x = e.clientX, y = e.clientY;
   if (d) {
     const id = d.dataset.id;
     if (!X.dsel.has(id)) { X.dsel = new Set([id]); paintD(); }
     const ids = [...X.dsel], many = ids.length > 1, n = D.state.N[id];
-    return ctx(x, y, [many ? { head: `${ids.length} éléments` } : null, ['Ouvrir', '', () => openNode(id), many], ['Aperçu', '', () => previewDlg(n, []), many], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids)], ['Copier', '⌘ C', () => clipFiles('copy', ids)], ['Coller', '⌘ V', () => pasteFiles(n.type === 'folder' && !many ? id : 'bureau'), !X.fclip], '-', ['Renommer…', '', () => askName('Renommer', n.name, v => D.fs.rename(id, v)), many], ['Dupliquer', '', async () => { for (const i of ids) { const r = D.fs.dup(i); if (r) await copyBlobs(r.pairs); } }], ['Exporter / partager…', '', () => exportIds(ids)], '-', ['Mettre à la corbeille', '⌫', () => trashIds(ids)]]);
+    return ctx(x, y, [many ? { head: `${ids.length} éléments` } : null, ['Ouvrir', '', () => openNode(id), many], ['Aperçu', '', () => previewDlg(n, []), many], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids)], ['Copier', '⌘ C', () => clipFiles('copy', ids)], ['Coller', '⌘ V', () => pasteFiles(n.type === 'folder' && !many ? id : 'bureau'), !X.fclip], '-', ['Renommer…', '', () => askName('Renommer', n.name, v => D.fs.rename(id, v)), many], ['Dupliquer', '', async () => { for (const i of ids) { const r = D.fs.dup(i); if (r) await copyBlobs(r.pairs); } }], ['Exporter / partager…', '', () => exportIds(ids)], menuCouleur(ids), '-', ['Mettre à la corbeille', '⌫', () => trashIds(ids)]]);
   }
   const ids = [...X.dsel];
-  ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }], '-', ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], ['Changer le fond d’écran…', '', () => openApp('settings', { sec: 'wall' })], ['Applications', 'Alt Espace', () => toggleLP(true)]]);
+  ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }], '-', ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], ['Changer le fond d’écran…', '', () => openApp('settings', { sec: 'wall' })], ['Applications', 'Alt Espace', () => toggleLP(true)], '-', ['À propos de CayuOS', '', () => openApp('settings', { sec: 'about' })], ['Sauvegarder', '⌘ S', saveNow], ['Télécharger la sauvegarde (.cayu)', '', downloadBackup], ['Paramètres…', '', () => openApp('settings')], '-', ['Quitter CayuOS', '', quitOS]]);
 }
 const sortItems = (cur, fn) => [['name', 'Nom'], ['date', 'Date de modification'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [((cur?.by || 'name') === k ? '✓ ' : '') + l, '', () => fn(k)]);
-const onDesk = e => !e.target.closest('.win,.dock,.mb,.lp,.dd,.tip');
+const onDesk = e => !e.target.closest('.win,.lp,.dd,.tip');
 scr.addEventListener('contextmenu', e => { if (!onDesk(e)) return; e.preventDefault(); deskMenu(e, e.target.closest('.dic')); });
 ['dragover', 'drop'].forEach(t => scr.addEventListener(t, e => {
   if (!e.dataTransfer?.types?.includes('Files') || !onDesk(e)) return;
@@ -231,7 +191,7 @@ function menus() {
   const filesWin = active && active.app === 'files';
   const target = filesWin ? active.pasteTarget() : null;
   return {
-    'Fichier': [['Nouveau fichier', '', null, false, NEW_KINDS.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, target || (t === 'folder' ? 'bureau' : null))])], '-', ['Fermer la fenêtre', 'Alt W', () => active && closeWin(active), !active]],
+    'Fichier': [['Nouveau fichier', '', null, false, NEW_KINDS.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, target || (t === 'folder' ? 'bureau' : null))])], '-', ['Fermer la fenêtre', 'Alt W', () => active && closeWin(active), !active], ...(filesWin ? ['-', ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length]] : [])],
     'Édition': [['Couper', '⌘ X', () => editCmd('cut'), !es.cut], ['Copier', '⌘ C', () => editCmd('copy'), !es.copy], ['Coller', '⌘ V', () => editCmd('paste'), !es.paste]],
     'Affichage': filesWin
       ? [['Icônes', '', () => active.setView('grid')], ['Liste', '', () => active.setView('list')], '-', ['Trier par', '', null, false, sortItems(active.sort, by => active.setSort(by))], '-', ['Agrandir la fenêtre', 'Alt F', () => toggleMax(active)], ['Applications', 'Alt Espace', () => toggleLP(true)]]
@@ -242,23 +202,23 @@ function menus() {
     'Aide': [['Raccourcis clavier', '', () => openApp('guide', { keys: 1 })], ['Guide de démarrage', '', () => openApp('guide')], ['Test du curseur Cayu', '', () => openApp('cursor')]],
   };
 }
-$('#mbmenus').innerHTML = ['Fichier', 'Édition', 'Affichage', 'Fenêtre', 'Aide'].map(k => `<button data-m="${k}">${k}</button>`).join('');
-function topItems(b) {
-  if (b.id === 'mblogo') return [['À propos de CayuOS', '', () => openApp('settings', { sec: 'about' })], '-', ['Sauvegarder', '⌘ S', saveNow], ['Télécharger la sauvegarde (.cayu)', '', downloadBackup], ['Paramètres…', '', () => openApp('settings')], '-', ['Quitter CayuOS', '', quitOS]];
-  if (b.id === 'mbapp') return [{ head: ctxAppTitle() }, ['Masquer la fenêtre', 'Alt M', () => active && minimize(active), !active], ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length]];
-  return menus()[b.dataset.m];
+/* barre de menus dans chaque fenêtre, juste sous la barre de titre (0.5) */
+const MENUS = ['Fichier', 'Édition', 'Affichage', 'Fenêtre', 'Aide'];
+function openTop(w, b) { focus(w); closeMenus(); const r = b.getBoundingClientRect(); ddEl(menus()[b.dataset.m], r.left, r.bottom + 2); b.classList.add('open'); }
+function bindMenus(w) {
+  const m = $('.wmenu', w.el);
+  m.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.classList.contains('open')) { closeMenus(); return; } openTop(w, b); });
+  m.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (!b || !$('.wmenu button.open', w.el) || b.classList.contains('open')) return; openTop(w, b); });
+  m.addEventListener('keydown', e => { const b = e.target.closest('button'); if (b && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) { e.preventDefault(); openTop(w, b); } });
 }
-function openTop(b) { const r = b.getBoundingClientRect(); ddEl(topItems(b), r.left, r.bottom + 2); b.classList.add('open'); }
-$('#mb').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); if (b.classList.contains('open')) { closeMenus(); return; } openTop(b); });
-$('#mb').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (!b || !$('.mb button.open') || b.classList.contains('open')) return; openTop(b); });
-function updMenu() { $('#mbapp').textContent = ctxAppTitle(); }
+function updMenu() { if (etoileOuverte()) rendreEtoile(); }
 
 /* ---------------- fenêtres ---------------- */
 function clampWin(w) {
   if (w.max) return place(w);
   const W = LW(), H = LH();
   w.W = Math.min(w.W, W - 8); w.H = Math.min(w.H, H - 40);
-  w.x = Math.min(Math.max(w.x, -w.W + 100), W - 100); w.y = Math.min(Math.max(w.y, 34), H - 60);
+  w.x = Math.min(Math.max(w.x, -w.W + 100), W - 100); w.y = Math.min(Math.max(w.y, 0), H - 60);
   place(w);
 }
 export function openApp(app, o = {}) {
@@ -267,16 +227,16 @@ export function openApp(app, o = {}) {
   if (app === 'files' && o.cwd && !o.fresh && !o.quiet) { const ex = wins.find(w => w.app === 'files'); if (ex) { restore(ex); ex.go(o.cwd); return ex; } }
   if (A.one || o.node) { const ex = wins.find(w => w.app === app && (A.one || w.node === o.node)); if (ex) { restore(ex); ex.onopen && ex.onopen(o); return ex; } }
   const k = wins.length % 6, W = LW(), H = LH();
-  const ww = Math.min(o.W || A.w, W - 20), hh = Math.min(o.H || A.h, H - 34 - 96);
-  const w = { id: 'w' + Date.now().toString(36) + k, app, node: o.node || null, cwd: o.cwd, view: o.view, sort: o.sort, opt: { ...o }, mobile: false, x: o.x ?? Math.max(8, Math.round((W - ww) / 2 - 60 + k * 28)), y: o.y ?? Math.max(38, Math.round((H - 96 - hh) / 2 + k * 24)), W: ww, H: hh, min: !!o.min, max: !!o.max, title: A.t, z: 0 };
+  const ww = Math.min(o.W || A.w, W - 20), hh = Math.min(o.H || A.h, H - 24);
+  const w = { id: 'w' + Date.now().toString(36) + k, app, node: o.node || null, cwd: o.cwd, view: o.view, sort: o.sort, opt: { ...o }, mobile: false, x: o.x ?? Math.max(8, Math.round((W - ww) / 2 - 60 + k * 28)), y: o.y ?? Math.max(12, Math.round((H - hh) / 2 - 20 + k * 24)), W: ww, H: hh, min: !!o.min, max: !!o.max, title: A.t, z: 0 };
   const el = document.createElement('div');
   el.className = 'win'; el.dataset.id = w.id; el.setAttribute('role', 'dialog');
-  el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
+  el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wmenu" role="menubar" aria-label="Menus">${MENUS.map(k => `<button role="menuitem" data-m="${k}">${k}</button>`).join('')}</div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
   w.el = el;
   w.setTitle = t => { w.title = t; $('.wt', el).textContent = t; if (active === w) updMenu(); };
   w.close = () => closeWin(w);
   $('#wins').append(el); wins.push(w);
-  clampWin(w); bindWin(w); w.setTitle(A.t);
+  clampWin(w); bindWin(w); bindMenus(w); w.setTitle(A.t);
   try { RENDER[app](w, $('.wb', el)); } catch (err) { console.error(err); $('.wb', el).innerHTML = `<div class="soon"><div><h3>Oups</h3><p>Cette application n’a pas pu s’ouvrir.</p></div></div>`; }
   if (w.min) el.style.display = 'none'; else { pop(el); focus(w); }
   renderDock(); saveSession();
@@ -296,7 +256,7 @@ X.focusExisting = (app, id, startWin) => { const ex = wins.find(w => w !== start
 function place(w) {
   const s = w.el.style;
   w.el.classList.toggle('maxd', w.max);
-  if (w.max) { s.left = '0'; s.top = '34px'; s.width = '100%'; s.height = 'calc(100% - 34px - 86px)'; }
+  if (w.max) { s.left = '0'; s.top = '0'; s.width = '100%'; s.height = '100%'; }
   else { s.left = w.x + 'px'; s.top = w.y + 'px'; s.width = w.W + 'px'; s.height = w.H + 'px'; }
 }
 function drag(h, move, start, ok = () => true) {
@@ -316,7 +276,7 @@ function bindWin(w) {
   $('.m', el).onclick = e => { e.stopPropagation(); minimize(w); };
   $('.x', el).onclick = e => { e.stopPropagation(); toggleMax(w); };
   tb.addEventListener('dblclick', e => { if (!e.target.closest('.lights')) toggleMax(w); });
-  drag(tb, (dx, dy, st) => { if (w.max) return; w.x = Math.min(Math.max(st.x + dx, -w.W + 100), LW() - 100); w.y = Math.min(Math.max(st.y + dy, 34), LH() - 60); place(w); }, () => ({ x: w.x, y: w.y }), e => !e.target.closest('.lights'));
+  drag(tb, (dx, dy, st) => { if (w.max) return; w.x = Math.min(Math.max(st.x + dx, -w.W + 100), LW() - 100); w.y = Math.min(Math.max(st.y + dy, 0), LH() - 60); place(w); }, () => ({ x: w.x, y: w.y }), e => !e.target.closest('.lights'));
   drag($('.rz', el), (dx, dy, st) => { if (w.max) return; w.W = Math.max(280, st.W + dx); w.H = Math.max(200, st.H + dy); place(w); }, () => ({ W: w.W, H: w.H }));
 }
 function focus(w) {
@@ -338,8 +298,8 @@ export function closeWin(w) {
 }
 function minimize(w) {
   w.flush && w.flush(); w.min = true; renderDock();
-  const t = $(`#dock [data-win="${w.id}"]`), r = w.el.getBoundingClientRect();
-  if (!t) w.el.style.display = 'none';
+  const t = $('#eCayu'), r = w.el.getBoundingClientRect();
+  if (!t || t.hidden) w.el.style.display = 'none';
   else { const d = t.getBoundingClientRect(); w.el.style.transform = `translate(${Math.round((d.left + d.width / 2 - (r.left + r.width / 2)) / zoom)}px,${Math.round((d.top + d.height / 2 - (r.top + r.height / 2)) / zoom)}px) scale(.06)`; w.el.style.opacity = '0'; setTimeout(() => { if (w.min) w.el.style.display = 'none'; }, 230); }
   if (active === w) { active = null; wins.forEach(x => x.el.classList.remove('act')); const n = topWin(); n ? focus(n) : updMenu(); }
   saveSession();
@@ -365,8 +325,9 @@ function saveNow() { flushAll(); saveSession(); save(true); toast('Tout est enre
 /* ---------------- clavier ---------------- */
 addEventListener('keydown', e => {
   if (!osOn) return;
-  if (e.key === 'Escape') { closeMenus(); toggleLP(false); return; }
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  if (mod && !e.altKey && e.code === 'Space') { e.preventDefault(); ouvrirEtoile({ recherche: true, clavier: true }); return; }
+  if (e.key === 'Escape') { if (etoileOuverte()) { fermerEtoile({ clavier: true }); return; } closeMenus(); toggleLP(false); return; }
   if (e.altKey && !mod) {
     const map = { KeyW: () => active && closeWin(active), Backquote: cycle, IntlBackslash: cycle, KeyN: () => newFromApp('note', openNode), Space: () => toggleLP(), KeyM: () => active && minimize(active), KeyF: () => active && toggleMax(active) };
     if (map[e.code]) { e.preventDefault(); map[e.code](); }
