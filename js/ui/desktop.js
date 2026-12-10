@@ -6,6 +6,7 @@ import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, dd
 import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
 import { downloadBackup } from './settings.js';
+import { appIcon, galetBtn } from './look.js';
 
 const BASE_DOCK = ['files', 'notes', 'text', 'sheet', 'pres', 'web'];
 const wins = [];
@@ -38,14 +39,14 @@ const local = (cx, cy) => { const r = $('#scr').getBoundingClientRect(); return 
 /* ---------------- fond d'écran ---------------- */
 X.applyWall = async () => {
   const w = $('#wall'), k = D.state.cfg.wall;
-  w.className = 'wall ' + k;
+  w.className = 'wall bureau ' + (k === 'photo' ? 'photo' : 'cayu');
   if (k === 'photo') {
     if (!wallURL) { const b = await db.getBlob('wallpaper'); if (b) wallURL = URL.createObjectURL(b); }
     if (wallURL) { w.style.backgroundImage = `url("${wallURL}")`; w.innerHTML = ''; return; }
-    w.className = 'wall cayu';
+    w.className = 'wall bureau cayu';
   }
   w.style.backgroundImage = '';
-  w.innerHTML = wallScene(k === 'photo' ? 'cayu' : k);
+  w.innerHTML = wallScene('cayu');
 };
 X.setWallPhoto = async file => {
   await db.putBlob('wallpaper', file);
@@ -69,7 +70,7 @@ export function launchOS() {
     if (!wins.length) (D.state.session || []).forEach(s => { if (!APPS[s.app] || s.app === 'guide') return; if (s.node && (!D.state.N[s.node] || D.fs.inTrash(s.node))) return; openApp(s.app, { ...s, quiet: 1 }); });
     if (!D.state.cfg.guided) openApp('guide');
     const last = D.state.cfg.lastBackup;
-    if (!last || Date.now() - last > 7 * 864e5) setTimeout(() => toast(last ? 'Votre dernière sauvegarde date de plus d’une semaine.' : 'Pensez à sauvegarder votre bureau : les fichiers sont supprimés avec l’application.', 'Télécharger', downloadBackup), 900);
+    if (!last || Date.now() - last > 7 * 864e5) setTimeout(() => toast(last ? 'Je n’ai pas vu de sauvegarde depuis plus d’une semaine. On en fait une ?' : 'Je vous conseille de sauvegarder votre bureau : les fichiers sont supprimés avec l’application.', 'Télécharger', downloadBackup), 900);
   }, calm ? 150 : 950);
 }
 export function quitOS() {
@@ -88,11 +89,11 @@ addEventListener('resize', () => { if (osOn) X.applyDisplay(); });
 function dockApps() { return [...BASE_DOCK, ...D.state.cfg.dock.filter(k => APPS[k] && !BASE_DOCK.includes(k))]; }
 export function renderDock() {
   const mins = wins.filter(w => w.min);
-  const px = X.dockPx, r = Math.round(px * 0.27), g = Math.round(px / 2);
+  const px = X.dockPx;
   $('#dock').innerHTML = dockApps().map(k => `<button class="di${wins.some(w => w.app === k) ? ' run' : ''}" data-app="${k}" data-t="${APPS[k].t}" aria-label="${APPS[k].t}">${appIc(k, px)}<i class="dot"></i></button>`).join('')
-    + `<span class="sep"></span><button class="di" data-lp="1" data-t="Applications" aria-label="Applications"><span class="aic" style="--c:#5b6b73;width:${px}px;height:${px}px;border-radius:${r}px">${ic('grid', g, 3.4)}</span></button>`
-    + (mins.length ? '<span class="sep"></span>' + mins.map(w => `<button class="di mini" data-win="${w.id}" data-t="${esc(w.title)}" aria-label="Rouvrir ${esc(w.title)}">${appIc(w.app, Math.round(px * 0.85))}</button>`).join('') : '')
-    + `<span class="sep"></span><button class="di" data-trash="1" data-drop="trash" data-t="Corbeille" aria-label="Corbeille"><span class="aic" style="--c:#8b949a;width:${px}px;height:${px}px;border-radius:${r}px">${ic('trash', g, 2)}</span></button>`;
+    + `<button class="di" data-lp="1" data-t="Applications" aria-label="Applications"><span class="aic" style="width:${px}px;height:${px}px">${appIcon('grid', px)}</span></button>`
+    + (mins.length ? mins.map(w => `<button class="di mini" data-win="${w.id}" data-t="${esc(w.title)}" aria-label="Rouvrir ${esc(w.title)}">${appIc(w.app, Math.round(px * 0.85))}</button>`).join('') : '')
+    + `<span class="sep"></span><button class="di" data-trash="1" data-drop="trash" data-t="Corbeille" aria-label="Corbeille"><span class="aic" style="width:${px}px;height:${px}px">${appIcon('trash', px)}</span></button>`;
 }
 X.renderDock = renderDock;
 const dock = $('#dock'), tip = $('#tip');
@@ -257,7 +258,7 @@ function clampWin(w) {
   if (w.max) return place(w);
   const W = LW(), H = LH();
   w.W = Math.min(w.W, W - 8); w.H = Math.min(w.H, H - 40);
-  w.x = Math.min(Math.max(w.x, -w.W + 100), W - 100); w.y = Math.min(Math.max(w.y, 30), H - 60);
+  w.x = Math.min(Math.max(w.x, -w.W + 100), W - 100); w.y = Math.min(Math.max(w.y, 34), H - 60);
   place(w);
 }
 export function openApp(app, o = {}) {
@@ -266,11 +267,11 @@ export function openApp(app, o = {}) {
   if (app === 'files' && o.cwd && !o.fresh && !o.quiet) { const ex = wins.find(w => w.app === 'files'); if (ex) { restore(ex); ex.go(o.cwd); return ex; } }
   if (A.one || o.node) { const ex = wins.find(w => w.app === app && (A.one || w.node === o.node)); if (ex) { restore(ex); ex.onopen && ex.onopen(o); return ex; } }
   const k = wins.length % 6, W = LW(), H = LH();
-  const ww = Math.min(o.W || A.w, W - 20), hh = Math.min(o.H || A.h, H - 30 - 96);
+  const ww = Math.min(o.W || A.w, W - 20), hh = Math.min(o.H || A.h, H - 34 - 96);
   const w = { id: 'w' + Date.now().toString(36) + k, app, node: o.node || null, cwd: o.cwd, view: o.view, sort: o.sort, opt: { ...o }, mobile: false, x: o.x ?? Math.max(8, Math.round((W - ww) / 2 - 60 + k * 28)), y: o.y ?? Math.max(38, Math.round((H - 96 - hh) / 2 + k * 24)), W: ww, H: hh, min: !!o.min, max: !!o.max, title: A.t, z: 0 };
   const el = document.createElement('div');
   el.className = 'win'; el.dataset.id = w.id; el.setAttribute('role', 'dialog');
-  el.innerHTML = '<div class="tb"><div class="lights"><button class="l c" aria-label="Fermer"></button><button class="l m" aria-label="Réduire"></button><button class="l x" aria-label="Agrandir"></button></div><div class="wt"></div></div><div class="wb"></div><div class="rz" aria-hidden="true"></div>';
+  el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
   w.el = el;
   w.setTitle = t => { w.title = t; $('.wt', el).textContent = t; if (active === w) updMenu(); };
   w.close = () => closeWin(w);
@@ -295,7 +296,7 @@ X.focusExisting = (app, id, startWin) => { const ex = wins.find(w => w !== start
 function place(w) {
   const s = w.el.style;
   w.el.classList.toggle('maxd', w.max);
-  if (w.max) { s.left = '0'; s.top = '30px'; s.width = '100%'; s.height = 'calc(100% - 30px - 86px)'; }
+  if (w.max) { s.left = '0'; s.top = '34px'; s.width = '100%'; s.height = 'calc(100% - 34px - 86px)'; }
   else { s.left = w.x + 'px'; s.top = w.y + 'px'; s.width = w.W + 'px'; s.height = w.H + 'px'; }
 }
 function drag(h, move, start, ok = () => true) {
@@ -315,7 +316,7 @@ function bindWin(w) {
   $('.m', el).onclick = e => { e.stopPropagation(); minimize(w); };
   $('.x', el).onclick = e => { e.stopPropagation(); toggleMax(w); };
   tb.addEventListener('dblclick', e => { if (!e.target.closest('.lights')) toggleMax(w); });
-  drag(tb, (dx, dy, st) => { if (w.max) return; w.x = Math.min(Math.max(st.x + dx, -w.W + 100), LW() - 100); w.y = Math.min(Math.max(st.y + dy, 30), LH() - 60); place(w); }, () => ({ x: w.x, y: w.y }), e => !e.target.closest('.lights'));
+  drag(tb, (dx, dy, st) => { if (w.max) return; w.x = Math.min(Math.max(st.x + dx, -w.W + 100), LW() - 100); w.y = Math.min(Math.max(st.y + dy, 34), LH() - 60); place(w); }, () => ({ x: w.x, y: w.y }), e => !e.target.closest('.lights'));
   drag($('.rz', el), (dx, dy, st) => { if (w.max) return; w.W = Math.max(280, st.W + dx); w.H = Math.max(200, st.H + dy); place(w); }, () => ({ W: w.W, H: w.H }));
 }
 function focus(w) {

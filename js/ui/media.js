@@ -12,7 +12,7 @@ export function slideHTML(s, theme, edit = false) {
   const lines = String(s.body || '').split('\n');
   const showLines = edit ? lines : lines.filter(l => l.trim());
   const img = s.img && !isTitle && D.state.N[s.img] && !D.state.N[s.img].trash;
-  return `<div class="sl${isTitle ? ' is-title' : ''}${img ? ' has-img' : ''}" style="--bg:${th.bg};--ink:${th.ink};--ac:${th.accent}">
+  return `<div class="sl${isTitle ? ' is-title' : ''}${img ? ' has-img' : ''}" style="--sl-fond:${th.bg};--sl-encre:${th.ink};--sl-accent:${th.accent}">
 <div class="sl-t"${edit ? ' contenteditable="plaintext-only" spellcheck="true" lang="fr" data-ph="Titre de la diapositive"' : ''}>${esc(s.title || '')}</div><i class="sl-bar"></i>
 <div class="sl-b"${edit ? ` contenteditable="true" spellcheck="true" lang="fr" data-ph="${isTitle ? 'Sous-titre' : 'Un point par ligne'}"` : ''}><ul>${showLines.length ? showLines.map(l => `<li>${esc(l)}</li>`).join('') : '<li></li>'}</ul></div>
 ${img ? `<img class="sl-img" alt="" data-blob="${esc(s.img)}">` : ''}</div>`;
@@ -65,7 +65,7 @@ RENDER.pres = withStart('pres', (w, b) => {
   b.innerHTML = `<div class="pz"><div class="ptool">
 <button class="tbtn" data-a="add">${ic('plus', 15)} Diapositive</button><button class="tbtn" data-a="dup" aria-label="Dupliquer la diapositive">${ic('copy', 15)}</button><button class="tbtn" data-a="up" aria-label="Monter la diapositive">${ic('up', 15)}</button><button class="tbtn" data-a="down" aria-label="Descendre la diapositive">${ic('down', 15)}</button><button class="tbtn" data-a="del" aria-label="Supprimer la diapositive">${ic('trash', 15)}</button><span class="vs"></span>
 <div class="seg" data-a="layout"><button data-v="title">Titre</button><button data-v="content">Contenu</button></div><button class="tbtn" data-a="img">${ic('photos', 15)} Image</button><span class="vs"></span>
-<div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" title="${t.name}" aria-label="Thème ${t.name}" style="--bg:${t.bg};--ac:${t.accent}"></button>`).join('')}</div><span class="grow"></span>
+<div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" title="${t.name}" aria-label="Thème ${t.name}" style="--sl-fond:${t.bg};--sl-accent:${t.accent}"></button>`).join('')}</div><span class="grow"></span>
 <button class="btnp" data-a="play">${ic('fwd', 15, 2.4)} Présenter</button></div>
 <div class="pmain"><aside class="pthumbs"></aside><section class="pstage"></section></div><div class="wstat"><span class="sv">Enregistré</span><span class="pc"></span></div></div>`;
   const thumbs = $('.pthumbs', b), stage = $('.pstage', b), sv = $('.sv', b);
@@ -142,7 +142,7 @@ RENDER.pdf = (w, b) => {
   const n = D.state.N[w.node];
   w.setTitle(n.name);
   let zoom = 1, doc = null, io = null;
-  b.innerHTML = `<div class="pdfv"><div class="ftool"><span class="pg">Chargement…</span><span class="grow"></span><button class="tbtn" data-z="-" aria-label="Réduire">−</button><button class="tbtn" data-z="fit">Ajuster</button><button class="tbtn" data-z="+" aria-label="Agrandir">+</button></div><div class="pages" tabindex="0"></div></div>`;
+  b.innerHTML = `<div class="pdfv"><div class="ftool"><span class="pg"><span class="chargeur" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> Chargement…</span><span class="grow"></span><button class="tbtn" data-z="-" aria-label="Réduire">−</button><button class="tbtn" data-z="fit">Ajuster</button><button class="tbtn" data-z="+" aria-label="Agrandir">+</button></div><div class="pages" tabindex="0"></div></div>`;
   const pages = $('.pages', b), pg = $('.pg', b);
   const render = async () => {
     if (!doc) return;
@@ -206,7 +206,7 @@ const tfmt = s => (isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 
 RENDER.audio = (w, b) => {
   w.setTitle('Musiques');
   const tracks = () => D.fs.all('audio').sort((a, c) => a.name.localeCompare(c.name, 'fr', { numeric: true }));
-  b.innerHTML = `<div class="mus"><div class="mlist"></div><div class="mbar"><div class="mnow"><span class="aic" style="--c:${APPS.audio.c};width:40px;height:40px;border-radius:11px">${ic('audio', 20, 2)}</span><span><b>Aucun morceau</b><small>Choisissez un morceau dans la liste</small></span></div><div class="mctl"><button class="tbtn" data-m="prev" aria-label="Morceau précédent">${ic('back', 16, 2.2)}</button><button class="btnp mplay" data-m="play" aria-label="Lecture">▶</button><button class="tbtn" data-m="next" aria-label="Morceau suivant">${ic('fwd', 16, 2.2)}</button></div><div class="mseek"><span class="t0">0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Position"><span class="t1">0:00</span></div><input class="mvol" type="range" min="0" max="100" value="90" aria-label="Volume"></div><audio preload="metadata"></audio></div>`;
+  b.innerHTML = `<div class="mus"><div class="mlist"></div><div class="mbar"><div class="mnow">${appIc('audio', 40)}<span><b>Aucun morceau</b><small>Choisissez un morceau dans la liste</small></span></div><div class="mctl"><button class="tbtn" data-m="prev" aria-label="Morceau précédent">${ic('back', 16, 2.2)}</button><button class="btnp mplay" data-m="play" aria-label="Lecture">▶</button><button class="tbtn" data-m="next" aria-label="Morceau suivant">${ic('fwd', 16, 2.2)}</button></div><div class="mseek"><span class="t0">0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Position"><span class="t1">0:00</span></div><input class="mvol" type="range" min="0" max="100" value="90" aria-label="Volume"></div><audio preload="metadata"></audio></div>`;
   const au = $('audio', b), list = $('.mlist', b), seek = $('.mseek input', b);
   let curId = null;
   const draw = () => {

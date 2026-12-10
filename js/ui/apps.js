@@ -2,6 +2,7 @@
 // Chaque application reçoit un « hôte » w : {app, node, opt, mobile, setTitle(t), close()} et son conteneur b.
 
 import { D, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
+import { cayu } from './look.js';
 import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder } from './common.js';
 import { attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
 export { attachLasso };
@@ -331,12 +332,12 @@ RENDER.web = (w, b) => {
   b.innerHTML = `<div class="br"><div class="btool"><button class="tbtn" data-a="back" aria-label="Précédent">${ic('back', 16)}</button><button class="tbtn" data-a="fwd" aria-label="Suivant">${ic('fwd', 16)}</button><button class="tbtn" data-a="rl" aria-label="Actualiser">${ic('reload', 16)}</button><form><input aria-label="Adresse ou recherche" placeholder="Rechercher ou saisir une adresse" enterkeyhint="go" autocapitalize="off" autocomplete="off"></form><button class="tbtn" data-a="home" aria-label="Accueil">${ic('home', 16)}</button></div><div class="bview"></div></div>`;
   const view = $('.bview', b), inp = $('.btool input', b);
   const norm = q => { q = q.trim(); if (!q) return null; if (/^https?:\/\//i.test(q)) return q; if (/^[^\s]+\.[a-z]{2,}(\/.*)?$/i.test(q)) return 'https://' + q; return 'https://duckduckgo.com/?q=' + encodeURIComponent(q); };
-  const fav = [['Wikipédia', 'https://fr.wikipedia.org', '#3d434b', 'W'], ['Service-public', 'https://www.service-public.fr', '#1f5fae', 'S'], ['OpenStreetMap', 'https://www.openstreetmap.org', '#2f9e5b', 'O'], ['Météo-France', 'https://meteofrance.com', '#4a8fe7', 'M'], ['DuckDuckGo', 'https://duckduckgo.com', '#ff7a59', 'D'], ['Le Monde', 'https://www.lemonde.fr', '#22272b', 'L']];
+  const fav = [['Wikipédia', 'https://fr.wikipedia.org', 'galet', 'W'], ['Service-public', 'https://www.service-public.fr', 'ciel', 'S'], ['OpenStreetMap', 'https://www.openstreetmap.org', 'jade', 'O'], ['Météo-France', 'https://meteofrance.com', 'ciel', 'M'], ['DuckDuckGo', 'https://duckduckgo.com', 'petale', 'D'], ['Le Monde', 'https://www.lemonde.fr', 'sable', 'L']];
   const host = u => { try { return new URL(u).hostname; } catch (x) { return 'Navigateur'; } };
   const render = () => {
     const u = hist[i]; inp.value = u === 'cayu:accueil' ? '' : u; w.setTitle(u === 'cayu:accueil' ? 'Navigateur' : host(u));
     if (u === 'cayu:accueil') {
-      view.innerHTML = `<div class="bhome"><svg width="84" height="70" viewBox="0 0 120 100" aria-hidden="true"><use href="#cayu"/></svg><h2>Où allons-nous ?</h2><form><input aria-label="Rechercher sur le web" placeholder="Rechercher sur le web" enterkeyhint="search"></form><div class="favs">${fav.map(f => `<a class="fav" target="_blank" rel="noopener" href="${esc(f[1])}"><b style="background:${f[2]}">${f[3]}</b>${esc(f[0])}</a>`).join('')}</div><p class="bnote">Dans la PWA, la plupart des sites refusent de s’afficher dans une autre application : ils s’ouvrent dans votre navigateur habituel. La navigation intégrée viendra avec l’app native.</p></div>`;
+      view.innerHTML = `<div class="bhome">${cayu(84)}<h2>Où allons-nous ?</h2><form><input aria-label="Rechercher sur le web" placeholder="Rechercher sur le web" enterkeyhint="search"></form><div class="favs">${fav.map(f => `<a class="fav" target="_blank" rel="noopener" href="${esc(f[1])}"><b class="t-${f[2]}">${f[3]}</b>${esc(f[0])}</a>`).join('')}</div><p class="bnote">Dans la PWA, la plupart des sites refusent de s’afficher dans une autre application : ils s’ouvrent dans votre navigateur habituel. La navigation intégrée viendra avec l’app native.</p></div>`;
       $('.bhome form', view).onsubmit = e => { e.preventDefault(); const t = norm($('input', e.target).value); if (t) nav(t); };
       return;
     }
@@ -386,7 +387,7 @@ RENDER.photos = (w, b) => {
     } else {
       w.setTitle(cur.name);
       const i = L.findIndex(n => n.id === cur.id);
-      box.innerHTML = `<div class="ftool"><button class="tbtn" data-a="all">${ic('gridv', 15)} Toutes</button><span class="grow"></span><button class="tbtn" data-a="prev" aria-label="Image précédente">${ic('back', 16)}</button><span style="font-size:13px;color:var(--mute)">${i + 1} / ${L.length}</span><button class="tbtn" data-a="next" aria-label="Image suivante">${ic('fwd', 16)}</button></div><div class="pview"><img alt="${esc(cur.name)}" data-blob="${esc(cur.id)}"></div>`;
+      box.innerHTML = `<div class="ftool"><button class="tbtn" data-a="all">${ic('gridv', 15)} Toutes</button><span class="grow"></span><button class="tbtn" data-a="prev" aria-label="Image précédente">${ic('back', 16)}</button><span style="font-size:13px;color:var(--cayu-texte-2)">${i + 1} / ${L.length}</span><button class="tbtn" data-a="next" aria-label="Image suivante">${ic('fwd', 16)}</button></div><div class="pview"><img alt="${esc(cur.name)}" data-blob="${esc(cur.id)}"></div>`;
     }
     hydrate(box);
   };

@@ -3,6 +3,7 @@
 import { D, hydrate, shareFile, fileFor, copyBlobs, emit, save } from './data.js';
 import { LABEL, BINARY } from '../core/fs.js';
 import { ev, fmt, COLS } from '../core/formulas.js';
+import { cayu, dossier, DOSSIER_TEINTE, appIcon, TEINTE } from './look.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -15,22 +16,24 @@ const DOTS = ['calc', 'grid', 'more', 'list'];
 export const ic = (n, s = 18, w) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || (DOTS.includes(n) ? 2.4 : 1.8)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[n]}</svg>`;
 
 export const APPS = {
-  files: { t: 'Fichiers', c: '#4a8fe7', w: 760, h: 480 },
-  web: { t: 'Navigateur', c: '#1fa59a', w: 840, h: 560 },
-  text: { t: 'Textes', c: '#ff7a59', w: 760, h: 580, type: 'doc', noun: 'document texte', nouns: 'textes' },
-  sheet: { t: 'Classeurs', c: '#2f9e5b', w: 800, h: 500, type: 'sheet', noun: 'classeur', nouns: 'classeurs' },
-  pres: { t: 'Présentations', c: '#e8a33d', w: 860, h: 560, type: 'pres', noun: 'présentation', nouns: 'présentations' },
-  notes: { t: 'Notes', c: '#f2c14e', w: 720, h: 480, type: 'note', noun: 'note', nouns: 'notes' },
-  calc: { t: 'Calculatrice', c: '#3d434b', w: 290, h: 430, one: 1 },
-  photos: { t: 'Photos', c: '#e0577f', w: 640, h: 470 },
-  pdf: { t: 'Visionneuse PDF', c: '#d9534f', w: 700, h: 560 },
-  audio: { t: 'Musiques', c: '#8a5cd6', w: 620, h: 440 },
-  video: { t: 'Vidéos', c: '#3a6fd8', w: 760, h: 500 },
-  settings: { t: 'Paramètres', c: '#7d8790', w: 660, h: 560, one: 1 },
-  guide: { t: 'Bienvenue', c: '#1fa59a', w: 540, h: 520, one: 1, hide: 1 },
+  files: { t: 'Fichiers', w: 760, h: 480 },
+  web: { t: 'Navigateur', w: 840, h: 560 },
+  text: { t: 'Textes', w: 760, h: 580, type: 'doc', noun: 'document texte', nouns: 'textes' },
+  sheet: { t: 'Classeurs', w: 800, h: 500, type: 'sheet', noun: 'classeur', nouns: 'classeurs' },
+  pres: { t: 'Présentations', w: 860, h: 560, type: 'pres', noun: 'présentation', nouns: 'présentations' },
+  notes: { t: 'Notes', w: 720, h: 480, type: 'note', noun: 'note', nouns: 'notes' },
+  calc: { t: 'Calculatrice', w: 290, h: 430, one: 1 },
+  photos: { t: 'Photos', w: 640, h: 470 },
+  pdf: { t: 'Visionneuse PDF', w: 700, h: 560 },
+  audio: { t: 'Musiques', w: 620, h: 440 },
+  video: { t: 'Vidéos', w: 760, h: 500 },
+  settings: { t: 'Paramètres', w: 660, h: 560, one: 1 },
+  guide: { t: 'Bienvenue', w: 540, h: 520, one: 1, hide: 1 },
 };
+/** Teinte de l'appli (variable CSS du brief), utilisée par les écrans de départ. */
+for (const k in APPS) APPS[k].c = `var(--cayu-ic-${TEINTE[k] || 'galet'})`;
 export const APP_FOR = { doc: 'text', sheet: 'sheet', pres: 'pres', note: 'notes', img: 'photos', pdf: 'pdf', audio: 'audio', video: 'video' };
-export const appIc = (k, s = 52) => `<span class="aic" style="--c:${APPS[k].c};width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.27)}px">${ic(k, Math.round(s * 0.52), k === 'calc' ? 2.3 : 2)}</span>`;
+export const appIc = (k, s = 52) => `<span class="aic" style="width:${s}px;height:${s}px">${appIcon(k, s)}</span>`;
 
 /* ---------- formats d'affichage ---------- */
 export const fsize = b => (b < 1024 ? b + ' o' : b < 1048576 ? (b / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Ko' : b < 1073741824 ? (b / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : (b / 1073741824).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Go');
@@ -45,18 +48,18 @@ export const subOf = n => {
   return fsize(D.fs.sizeOf(n));
 };
 
-const FOLDER = (s, sys) => `<svg width="${s}" height="${Math.round(s * 0.84)}" viewBox="0 0 48 40" aria-hidden="true"><path d="M2 7a4 4 0 0 1 4-4h11l4 4h21a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z" fill="${sys ? '#2f8fc9' : '#4f93e6'}"/><path d="M2 13a3 3 0 0 1 3-3h38a3 3 0 0 1 3 3v21a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z" fill="${sys ? '#5bb3e3' : '#78b2f4'}"/><path d="M5 11h38" stroke="#bfe0fb" stroke-width="1.5"/>${sys ? `<g transform="translate(17 17) scale(.58)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${{ bureau: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>', documents: G.text, telechargements: G.download }[sys] || ''}</g>` : ''}</svg>`;
-const PAGE = (s, body) => `<svg width="${Math.round(s * 0.83)}" height="${s}" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3a2.5 2.5 0 0 1 2.5-2.5H26L37 11.5V45a2.5 2.5 0 0 1-2.5 2.5h-27A2.5 2.5 0 0 1 5 45z" fill="#fff" stroke="#d9d2c8"/><path d="M26 .5V9a2.5 2.5 0 0 0 2.5 2.5H37" fill="#f1ece5" stroke="#d9d2c8"/>${body}</svg>`;
-const TAG = (txt, color) => `<rect x="8" y="28" width="24" height="11" rx="2.5" fill="${color}"/><text x="20" y="36.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="Inter,sans-serif">${txt}</text>`;
+const FOLDER = (s, id) => dossier(s, DOSSIER_TEINTE[id] || 'jade');
+const PAGE = (s, body) => `<svg width="${Math.round(s * 0.83)}" height="${s}" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3a2.5 2.5 0 0 1 2.5-2.5H26L37 11.5V45a2.5 2.5 0 0 1-2.5 2.5h-27A2.5 2.5 0 0 1 5 45z" class="pg-feuille"/><path d="M26 .5V9a2.5 2.5 0 0 0 2.5 2.5H37" class="pg-coin"/>${body}</svg>`;
+const TAG = (txt, t) => `<rect class="pg-etiq e-${t}" x="8" y="28" width="24" height="11" rx="2.5"/><text class="pg-etiq-txt" x="20" y="36.6" text-anchor="middle" font-size="7.5">${txt}</text>`;
 export function ficon(n, s = 40) {
-  if (n.type === 'trashf') return `<span class="aic" style="--c:#8b949a;width:${s}px;height:${s}px;border-radius:12px">${ic('trash', Math.round(s * 0.55), 2)}</span>`;
-  if (n.type === 'folder') return FOLDER(s, ['bureau', 'documents', 'telechargements'].includes(n.id) ? n.id : '');
-  if (n.type === 'doc') return PAGE(s, '<rect x="10" y="15" width="16" height="3" rx="1.5" fill="#ff7a59"/><rect x="10" y="21" width="20" height="2" rx="1" fill="#cfc7bc"/>' + TAG('ODT', '#ff7a59'));
-  if (n.type === 'sheet') return PAGE(s, '<path d="M9 14h22M9 19h22M16 14v11M23.5 14v11" stroke="#2f9e5b" stroke-width="1.2"/>' + TAG('ODS', '#2f9e5b'));
-  if (n.type === 'pres') return PAGE(s, '<rect x="9" y="13" width="22" height="12" rx="1.5" fill="#fbe7c6" stroke="#e8a33d"/>' + TAG('ODP', '#e8a33d'));
-  if (n.type === 'note') return PAGE(s, '<rect x="10" y="15" width="20" height="2" rx="1" fill="#cfc7bc"/><rect x="10" y="20" width="16" height="2" rx="1" fill="#cfc7bc"/>' + TAG('TXT', '#d9a92b'));
+  if (n.type === 'trashf') return `<span class="aic" style="width:${s}px;height:${s}px">${appIcon('trash', s)}</span>`;
+  if (n.type === 'folder') return FOLDER(s, n.id);
+  if (n.type === 'doc') return PAGE(s, '<rect class="pg-trait-fort" x="10" y="15" width="16" height="3" rx="1.5"/><rect class="pg-trait" x="10" y="21" width="20" height="2" rx="1"/>' + TAG('ODT', 'jade'));
+  if (n.type === 'sheet') return PAGE(s, '<path class="pg-grille" d="M9 14h22M9 19h22M16 14v11M23.5 14v11"/>' + TAG('ODS', 'petale'));
+  if (n.type === 'pres') return PAGE(s, '<rect class="pg-diapo" x="9" y="13" width="22" height="12" rx="1.5"/>' + TAG('ODP', 'sable'));
+  if (n.type === 'note') return PAGE(s, '<rect class="pg-trait" x="10" y="15" width="20" height="2" rx="1"/><rect class="pg-trait" x="10" y="20" width="16" height="2" rx="1"/>' + TAG('TXT', 'sable'));
   if (n.type === 'img') return `<img class="thumb" alt="" data-blob="${esc(n.id)}" style="width:${Math.round(s * 1.25)}px;height:${s}px">`;
-  const t = { pdf: ['PDF', '#d9534f'], audio: ['SON', '#8a5cd6'], video: ['VID', '#3a6fd8'] }[n.type] || [(n.name.split('.').pop() || '?').slice(0, 4).toUpperCase(), '#8a8178'];
+  const t = { pdf: ['PDF', 'sable'], audio: ['SON', 'lilas'], video: ['VID', 'lilas'] }[n.type] || [(n.name.split('.').pop() || '?').slice(0, 4).toUpperCase(), 'galet'];
   return PAGE(s, TAG(esc(t[0]), t[1]));
 }
 
@@ -80,12 +83,15 @@ export function previewHTML(n) {
 
 /* ---------- notifications ---------- */
 let toastT;
+/** Notification : carte blanche en haut à droite, avec Cayu dans l'état qui correspond. */
+const etatDe = m => /…$/.test(m) ? ['chargement'] : /^(Créé|Tout est enregistré|Sauvegarde prête|Bureau restauré|Corbeille vidée|J’ai)|importé|déplacé|copié|coupé/.test(m) ? ['ok', 'content'] : ['ok'];
 export function toast(msg, btn, fn, pos) {
   const host = X.mode === 'os' ? $('#scr') : $('#toastHome');
   $$('.toast').forEach(t => t.remove());
   const t = document.createElement('div');
-  t.className = 'toast' + (pos === 'left' ? ' left' : ''); t.setAttribute('role', 'status');
-  t.innerHTML = `<span style="flex:1">${esc(msg)}</span>${btn ? `<button class="btnp">${esc(btn)}</button>` : ''}`;
+  const [etat, yeux] = etatDe(String(msg));
+  t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span class="tcayu">${cayu(46, { etat, yeux })}</span><span class="tmsg">${esc(msg)}</span>${btn ? `<span class="tbtns"><button class="btnp">${esc(btn)}</button></span>` : ''}`;
   host.append(t);
   if (btn) $('button', t).onclick = () => { t.remove(); fn(); };
   clearTimeout(toastT);
@@ -127,7 +133,7 @@ export function previewDlg(n, actions) {
 export function actionSheet(title, items) {
   const d = document.createElement('div');
   d.className = 'sheet';
-  d.innerHTML = `<div class="box" role="menu">${title ? `<h4>${esc(title)}</h4>` : ''}${items.map((a, i) => `<button data-i="${i}" class="${a.danger ? 'danger' : ''}" ${a.disabled ? 'disabled' : ''}>${a.icon ? (G[a.icon] ? ic(a.icon, 20) : a.icon) : ''}${esc(a.label)}</button>`).join('')}<button data-i="-1" style="justify-content:center;font-weight:600">Annuler</button></div>`;
+  d.innerHTML = `<div class="box" role="menu">${title ? `<h4>${esc(title)}</h4>` : ''}${items.map((a, i) => `<button data-i="${i}" class="${a.danger ? 'danger' : ''}" ${a.disabled ? 'disabled' : ''}>${a.icon ? (G[a.icon] ? ic(a.icon, 20) : a.icon) : ''}${esc(a.label)}</button>`).join('')}<button data-i="-1" style="justify-content:center;font-weight:500">Annuler</button></div>`;
   document.body.append(d);
   d.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (e.target === d || b) { d.remove(); if (b && +b.dataset.i >= 0) items[+b.dataset.i].fn(); } });
 }
@@ -138,7 +144,7 @@ export function pickFolder(title, exclude, cb, okLabel = 'Déplacer ici') {
   const rows = [];
   const walk = (id, depth) => {
     const n = D.state.N[id];
-    rows.push(`<button type="button" data-id="${esc(id)}" style="padding-left:${8 + depth * 18}px" ${ex.has(id) ? 'disabled' : ''}>${FOLDER(20, ['bureau', 'documents', 'telechargements'].includes(id) ? id : '')}${esc(n.name)}</button>`);
+    rows.push(`<button type="button" data-id="${esc(id)}" style="padding-left:${8 + depth * 18}px" ${ex.has(id) ? 'disabled' : ''}>${FOLDER(20, id)}${esc(n.name)}</button>`);
     D.fs.kids(id).filter(k => k.type === 'folder').forEach(k => walk(k.id, depth + 1));
   };
   walk('root', 0);
@@ -166,6 +172,7 @@ export function ddEl(items, x, y, level = 0) {
     if (it.head) { const h = document.createElement('div'); h.className = 'hd2'; h.textContent = it.head; d.append(h); return; }
     const b = document.createElement('button');
     b.setAttribute('role', 'menuitem');
+    if (/^(Mettre à la corbeille|Vider la corbeille|Supprimer)/.test(it[0])) b.className = 'danger';
     b.innerHTML = `<span>${esc(it[0])}</span>${it[4] ? '<kbd>›</kbd>' : it[1] ? `<kbd>${esc(it[1])}</kbd>` : ''}`;
     b.disabled = !!it[3];
     b.addEventListener('pointerdown', e => e.preventDefault());
@@ -200,14 +207,9 @@ export function applyTheme() {
   if (t === 'auto') { if (VT) r.dataset.theme = VT; else delete r.dataset.theme; } else r.dataset.theme = t;
   document.body.classList.toggle('calm', !!D.state.cfg.calm);
 }
-export function wallScene(k) {
-  let peb = ''; let s = 7;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 16; i++) { const x = rnd() * 1600, y = 870 + rnd() * 110, a = 14 + rnd() * 30; peb += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${a.toFixed(0)}" ry="${(a * 0.48).toFixed(0)}" fill="${['#b8afa4', '#9f958a', '#cfc6bb', '#a99e91'][i % 4]}" opacity=".9"/>`; }
-  const sand = '<path d="M0 780C300 720 620 740 920 770S1400 750 1600 720V1000H0z" fill="var(--s1)"/><path d="M0 860C400 820 820 880 1220 850S1500 840 1600 830V1000H0z" fill="var(--s2)"/>';
-  const stars = k === 'nuit' ? Array.from({ length: 60 }, () => `<circle cx="${(rnd() * 1600).toFixed(0)}" cy="${(rnd() * 600).toFixed(0)}" r="${(rnd() * 1.8 + 0.4).toFixed(1)}" fill="#fff" opacity="${(rnd() * 0.6 + 0.3).toFixed(2)}"/>`).join('') : '';
-  const logo = k === 'cayu' ? '<use href="#cayu" x="670" y="300" width="260" height="217"/><text x="800" y="590" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="66" fill="var(--wt)" letter-spacing="-1">CayuOS</text>' : '<g transform="translate(1180 520)"><ellipse cx="80" cy="250" rx="110" ry="22" fill="rgba(0,0,0,.12)"/><ellipse cx="80" cy="200" rx="100" ry="58" fill="#a99e91"/><ellipse cx="86" cy="118" rx="74" ry="44" fill="#bdb4a9"/><ellipse cx="78" cy="54" rx="50" ry="30" fill="#d4ccc2"/><use href="#cayu" x="38" y="-40" width="84" height="70"/></g>';
-  return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${stars}${sand}${peb}${logo}</svg>`;
+/** Fond d'écran sauge : dégradé (CSS), quatre galets ton sur ton qui débordent, quatre pixels jade en bas à droite. */
+export function wallScene() {
+  return '<i class="wg wg1"></i><i class="wg wg2"></i><i class="wg wg3"></i><i class="wg wg4"></i><i class="fpx fpx1"></i><i class="fpx fpx2"></i><i class="fpx fpx3"></i><i class="fpx fpx4"></i>';
 }
 
 /* ---------- actions sur les fichiers ---------- */

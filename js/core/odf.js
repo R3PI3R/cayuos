@@ -329,13 +329,15 @@ export async function readOds(bytes) {
 /* ===================== Présentation (.odp) ===================== */
 
 /** Thèmes partagés par l'éditeur et l'export (.odp). */
+// Thèmes de diapositive : valeurs de la palette du brief design 0.4. Elles sont écrites en clair
+// car le fichier .odp exporté doit contenir ses couleurs (exception assumée à la règle des variables CSS).
 export const THEMES = {
-  sable: { name: 'Sable', bg: '#fbf3e6', ink: '#2b2622', accent: '#ff7a59' },
-  lagon: { name: 'Lagon', bg: '#0f5e63', ink: '#ffffff', accent: '#ffd36e' },
-  corail: { name: 'Corail', bg: '#ff7a59', ink: '#ffffff', accent: '#2b2622' },
-  nuit: { name: 'Nuit', bg: '#14212b', ink: '#eef3f5', accent: '#5cc8bb' },
-  papier: { name: 'Papier', bg: '#ffffff', ink: '#1d2226', accent: '#1f8f86' },
-  galet: { name: 'Galet', bg: '#e7e1d8', ink: '#2b2622', accent: '#7a6e62' },
+  sable: { name: 'Sable', bg: '#F3EADA', ink: '#0F1815', accent: '#167556' },
+  lagon: { name: 'Jade', bg: '#167556', ink: '#FFFFFF', accent: '#D3EEE4' },
+  corail: { name: 'Pétale', bg: '#F6E3E6', ink: '#0F1815', accent: '#167556' },
+  nuit: { name: 'Nuit', bg: '#111A17', ink: '#EEF5F2', accent: '#1F9A74' },
+  papier: { name: 'Papier', bg: '#FFFFFF', ink: '#0F1815', accent: '#1F9A74' },
+  galet: { name: 'Galet', bg: '#E2E7EF', ink: '#0F1815', accent: '#7D8CA6' },
 };
 const EXT_OF = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
 const MIME_OF = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };

@@ -58,8 +58,8 @@ function drawSel() {
   if (!H.picking) return;
   const k = H.sel.size, inTrash = H.cwd === 'trash';
   bar.innerHTML = `<b>${k} sélectionné${k > 1 ? 's' : ''}</b>` + (inTrash
-    ? `<button class="hbtn" data-s="undel" ${k ? '' : 'disabled'}>Restaurer</button><button class="hbtn" data-s="purge" ${k ? '' : 'disabled'} style="color:#d9534f">Supprimer</button>`
-    : `<button class="hbtn" data-s="move" ${k ? '' : 'disabled'}>${ic('move', 17)} Déplacer</button><button class="hbtn" data-s="export" ${k ? '' : 'disabled'}>${ic('share', 17)} Exporter</button><button class="hbtn" data-s="trash" ${k ? '' : 'disabled'} style="color:#d9534f">${ic('trash', 17)}</button>`);
+    ? `<button class="hbtn" data-s="undel" ${k ? '' : 'disabled'}>Restaurer</button><button class="hbtn danger" data-s="purge" ${k ? '' : 'disabled'}>Supprimer</button>`
+    : `<button class="hbtn" data-s="move" ${k ? '' : 'disabled'}>${ic('move', 17)} Déplacer</button><button class="hbtn" data-s="export" ${k ? '' : 'disabled'}>${ic('share', 17)} Exporter</button><button class="hbtn danger" data-s="trash" ${k ? '' : 'disabled'}>${ic('trash', 17)}</button>`);
 }
 const go = id => { H.cwd = id; H.sel.clear(); renderHome(); $('#home').scrollTop = 0; };
 const parentOf = id => (id === 'trash' ? 'root' : D.state.N[id]?.parent || 'root');

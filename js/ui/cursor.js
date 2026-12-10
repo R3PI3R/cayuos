@@ -3,11 +3,13 @@
 
 import { D } from './data.js';
 
+// Formes du brief : flèche encre au contour blanc avec un pixel jade près de la pointe basse,
+// main blanche au contour encre, barre de texte et double flèche encre avec un halo blanc.
 const SHAPES = {
-  arrow: '<path d="M3 2l19 12-8.5 2 4.6 9-3.6 1.8-4.6-9L3 24z" fill="#fff" stroke="#22272b" stroke-width="2" stroke-linejoin="round"/><circle cx="9.6" cy="12" r="1.5" fill="#22272b"/><circle cx="13.1" cy="13.7" r="1.5" fill="#22272b"/>',
-  text: '<path d="M8 3h3l1 1 1-1h3M12 4v20M8 25h3l1-1 1 1h3" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M8 3h3l1 1 1-1h3M12 4v20M8 25h3l1-1 1 1h3" fill="none" stroke="#22272b" stroke-width="1.8" stroke-linecap="round"/>',
-  resize: '<path d="M5 5l16 16M5 5v6M5 5h6M21 21v-6M21 21h-6" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 5l16 16M5 5v6M5 5h6M21 21v-6M21 21h-6" fill="none" stroke="#22272b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  hand: '<path d="M9 13V5.5a1.8 1.8 0 0 1 3.6 0V12m0-1.5a1.8 1.8 0 0 1 3.6 0V13m0-1a1.8 1.8 0 0 1 3.6 0v5c0 4-2.6 7-6.6 7h-1.4c-2.4 0-3.8-1-5.2-3L4 17.6a1.8 1.8 0 0 1 2.8-2.2L9 17.5" fill="#fff" stroke="#22272b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  arrow: '<path class="cu-encre cu-bord" d="M3 2.5l18 11.6-8 1.9 4.4 8.6-3.4 1.7-4.4-8.6L3 23.5z"/><rect class="cu-pixel" x="5" y="17.5" width="3" height="3"/>',
+  text: '<path class="cu-halo" d="M8 3h3l1 1 1-1h3M12 4v20M8 25h3l1-1 1 1h3"/><path class="cu-trait" d="M8 3h3l1 1 1-1h3M12 4v20M8 25h3l1-1 1 1h3"/>',
+  resize: '<path class="cu-halo" d="M5 5l16 16M5 5v6M5 5h6M21 21v-6M21 21h-6"/><path class="cu-trait" d="M5 5l16 16M5 5v6M5 5h6M21 21v-6M21 21h-6"/>',
+  hand: '<path class="cu-main" d="M9 13V5.5a1.8 1.8 0 0 1 3.6 0V12m0-1.5a1.8 1.8 0 0 1 3.6 0V13m0-1a1.8 1.8 0 0 1 3.6 0v5c0 4-2.6 7-6.6 7h-1.4c-2.4 0-3.8-1-5.2-3L4 17.6a1.8 1.8 0 0 1 2.8-2.2L9 17.5"/>',
 };
 const OFFSET = { arrow: [3, 2], text: [12, 14], resize: [13, 13], hand: [10, 4] };
 

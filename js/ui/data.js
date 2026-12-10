@@ -4,7 +4,7 @@ import * as db from '../storage/idb.js';
 import { createFS, seedState, migrateV1, migrateV2, BINARY, DEFAULT_FOLDERS } from '../core/fs.js';
 import { buildCayu, readCayu, importFile, exportNode } from '../core/convert.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const D = { state: null, fs: null, persistent: true, listeners: new Set() };
 const urls = new Map();
 

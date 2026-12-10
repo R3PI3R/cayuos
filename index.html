@@ -4,39 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>CayuOS</title>
-<meta name="theme-color" content="#7fcac4">
+<meta name="theme-color" content="#B9CFC5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CayuOS">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@700;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/cayu.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<defs>
-<linearGradient id="pg" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#e2dbd1"/><stop offset="1" stop-color="#a99e91"/></linearGradient>
-<symbol id="cayu" viewBox="0 0 120 100">
-<ellipse cx="60" cy="93" rx="44" ry="5" fill="rgba(0,0,0,.14)"/>
-<path d="M13 61C9 37 30 15 60 13c33-2 51 19 49 45-2 23-20 33-49 33S16 82 13 61z" fill="url(#pg)"/>
-<path d="M28 31c9-9 23-12 35-11" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="5" stroke-linecap="round"/>
-<g class="eyes"><ellipse cx="45" cy="52" rx="11.5" ry="13.5" fill="#fff"/><ellipse cx="76" cy="52" rx="11.5" ry="13.5" fill="#fff"/><circle cx="47" cy="55" r="7" fill="#22272b"/><circle cx="78" cy="55" r="7" fill="#22272b"/><circle cx="49.5" cy="51.5" r="2.4" fill="#fff"/><circle cx="80.5" cy="51.5" r="2.4" fill="#fff"/></g>
-<ellipse cx="31" cy="67" rx="6.5" ry="3.6" fill="#ff8f73" opacity=".6"/><ellipse cx="90" cy="67" rx="6.5" ry="3.6" fill="#ff8f73" opacity=".6"/>
-<path d="M56 69q5 5 10 0" fill="none" stroke="#22272b" stroke-width="2.6" stroke-linecap="round"/>
-</symbol>
-</defs>
-</svg>
-
 <div id="home">
   <header class="hd">
     <div class="brand">
-      <svg width="46" height="38" viewBox="0 0 120 100" aria-hidden="true"><use href="#cayu"/></svg>
-      <div><b>CayuOS</b><div class="bar"><i id="hbar" style="width:3%"></i></div><small id="hmeter">Espace utilisé…</small></div>
+      <div><span data-logo="22"></span><div class="bar"><i id="hbar" style="width:3%"></i></div><small id="hmeter">Espace utilisé…</small></div>
     </div>
     <button class="launch" id="launch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg>Lancer CayuOS</button>
   </header>
@@ -57,7 +43,7 @@
     <div class="dicons" id="dicons"></div>
     <div id="wins"></div>
     <div class="mb" id="mb">
-      <button id="mblogo" aria-label="Menu CayuOS"><svg width="22" height="18" viewBox="0 0 120 100" aria-hidden="true"><use href="#cayu"/></svg></button>
+      <button id="mblogo" aria-label="Menu CayuOS"><span data-cayu="30"></span></button>
       <button class="appn" id="mbapp">Bureau</button>
       <span id="mbmenus" style="display:flex"></span>
       <span class="clock" id="mbclock"></span>
@@ -66,8 +52,8 @@
     <div class="tip" id="tip" hidden></div>
     <div class="lp" id="lp" role="dialog" aria-label="Applications"><input id="lpq" placeholder="Rechercher une application" aria-label="Rechercher une application"><div class="lpg" id="lpg"></div></div>
   </div>
-  <div class="boot" id="boot" hidden><svg width="132" height="110" viewBox="0 0 120 100" aria-hidden="true"><use href="#cayu"/></svg><b>CayuOS</b><div class="bar"><i id="bootbar"></i></div></div>
-  <div class="rot"><svg width="96" height="80" viewBox="0 0 120 100" aria-hidden="true"><use href="#cayu"/></svg><b style="font:800 22px Nunito,sans-serif">Tournez votre téléphone</b><p style="margin:0;color:#b9c3c7;max-width:280px">CayuOS s’utilise en paysage. En portrait, vous retrouvez vos fichiers.</p><button class="launch" id="rotback" style="margin:6px auto 0">Revenir aux fichiers</button></div>
+  <div class="boot" id="boot" hidden><span data-cayu="110" data-etat="chargement"></span><p>Cayu prépare votre bureau…</p><i id="bootbar" hidden></i></div>
+  <div class="rot"><span data-cayu="96"></span><b>Tournez votre téléphone</b><p>CayuOS s’utilise en paysage. En portrait, vous retrouvez vos fichiers.</p><button class="launch" id="rotback" style="margin:6px auto 0">Revenir aux fichiers</button></div>
 </div>
 
 <script type="module" src="js/main.js"></script>
