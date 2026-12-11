@@ -4,7 +4,6 @@ import { $, X, toast, applyTheme } from './ui/common.js';
 import './ui/apps.js';
 import './ui/settings.js';
 import './ui/media.js';
-import './ui/cursor.js';
 import { hydrateCayu, suivreCurseurs } from './ui/look.js';
 import { renderHome } from './ui/home.js';
 import { launchOS } from './ui/desktop.js';

@@ -1,11 +1,10 @@
-// CayuOS · interface · Paramètres, guide de démarrage, test du curseur Cayu
+// CayuOS · interface · Paramètres
 
 import { D, VERSION, save, backupFile, restoreFrom, resetAll, shareFile, estimate } from './data.js';
-import { $, $$, esc, ic, X, APPS, appIc, toast, confirmDlg, wallScene, applyTheme, fsize, pickFolder, pathLabel, defaultFolder, KIND_LABEL } from './common.js';
+import { $, $$, esc, ic, X, APPS, appIc, toast, confirmDlg, wallScene, applyTheme, fsize } from './common.js';
 import { RENDER } from './apps.js';
-import { cayu, logo } from './look.js';
+import { logo } from './look.js';
 
-APPS.cursor = { t: "Test du curseur Cayu", c: "var(--cayu-ic-galet)", w: 760, h: 470, one: 1, hide: 1 };
 /** Lignes du réglage Dock : applis épinglées dans l'ordre (avec ↑ ↓), puis les autres. */
 function pinRows() {
   const P = D.state.cfg.pins.filter(k => APPS[k] && !APPS[k].hide && k !== 'files'), autres = Object.keys(APPS).filter(k => !APPS[k].hide && k !== 'files' && !P.includes(k));
@@ -54,8 +53,6 @@ RENDER.settings = (w, b) => {
     const sg = t.closest('[data-seg] [data-v]');
     if (sg) { const key = sg.parentElement.dataset.seg; D.state.cfg[key] = sg.dataset.v; save(); applyTheme(); X.applyDisplay?.(); return render(); }
     if (t.closest('[data-backup]')) return downloadBackup().then(render);
-    const fb = t.closest('[data-folder]');
-    if (fb) { const ty = fb.dataset.folder; return pickFolder(`Dossier par défaut des ${KIND_LABEL[ty].toLowerCase()}`, [], pid => { D.state.cfg.folders[ty] = pid; save(); render(); toast(`Les ${KIND_LABEL[ty].toLowerCase()} seront enregistrés dans ${pathLabel(pid)}.`); }, 'Choisir ce dossier'); }
     const mv = t.closest('[data-mv]');
     if (mv) { const P = D.state.cfg.pins.filter(k => k !== 'files' && APPS[k] && !APPS[k].hide), i = P.indexOf(mv.dataset.mv), j = i + +mv.dataset.d; if (i >= 0 && j >= 0 && j < P.length) { [P[i], P[j]] = [P[j], P[i]]; D.state.cfg.pins = ['files', ...P]; save(); X.renderDock?.(); render(); } return; }
     if (t.closest('[data-reset]')) {
@@ -67,9 +64,6 @@ RENDER.settings = (w, b) => {
   });
   b.addEventListener('change', async e => {
     const t = e.target;
-    if (t.matches('[data-calm]')) { D.state.cfg.calm = t.checked; save(); applyTheme(); }
-    if (t.matches('[data-cur]')) { D.state.cfg.cursor = t.checked; save(); }
-    if (t.matches('[data-sel]')) { D.state.cfg[t.dataset.sel] = t.value === 'auto' ? 'auto' : +t.value; save(); X.applyDisplay?.(); }
     if (t.matches('[data-pin]')) { const k = t.dataset.pin; D.state.cfg.pins = t.checked ? [...D.state.cfg.pins, k] : D.state.cfg.pins.filter(x => x !== k); save(); X.renderDock?.(); render(); }
     if (t.matches('[data-photo]') && t.files[0]) { await X.setWallPhoto?.(t.files[0]); render(); }
     if (t.matches('[data-restore]') && t.files[0]) {
@@ -80,51 +74,4 @@ RENDER.settings = (w, b) => {
       });
     }
   });
-};
-
-RENDER.guide = (w, b) => {
-  b.innerHTML = `<div class="gd">${cayu(120, { yeux: 'content' })}<h2>Bienvenue sur CayuOS</h2><p style="color:var(--cayu-texte-2);margin:0">Trois branchements, et votre téléphone devient un petit ordinateur.</p>
-  <ol><li><b>1</b><div><strong>Clavier</strong><p>Réglages › Bluetooth : appairez votre clavier. Il fonctionne tout de suite.</p></div></li>
-  <li><b>2</b><div><strong>Souris</strong><p>Sur iPhone, la souris passe par Réglages › Accessibilité › Toucher › AssistiveTouch, rubrique des appareils de pointage.</p></div></li>
-  <li><b>3</b><div><strong>Écran externe</strong><p>Branchez un adaptateur USB-C ou Lightning vers HDMI, ou utilisez la recopie AirPlay. Tournez le téléphone en paysage.</p></div></li></ol>
-  <h3 class="gdh" data-keys>Raccourcis clavier</h3><table class="keys"><tbody>
-  <tr><td>Fenêtre suivante</td><td><kbd>Alt</kbd> + <kbd>\`</kbd></td></tr><tr><td>Fermer la fenêtre</td><td><kbd>Alt</kbd> + <kbd>W</kbd></td></tr><tr><td>Réduire / agrandir</td><td><kbd>Alt</kbd> + <kbd>M</kbd> / <kbd>F</kbd></td></tr><tr><td>Nouvelle note</td><td><kbd>Alt</kbd> + <kbd>N</kbd></td></tr><tr><td>Dock en étoile, avec la recherche</td><td><kbd>Ctrl</kbd> + <kbd>Espace</kbd></td></tr><tr><td>Replier le dock</td><td><kbd>Échap</kbd></td></tr><tr><td>Applications</td><td><kbd>Alt</kbd> + <kbd>Espace</kbd></td></tr><tr><td>Sauvegarder</td><td><kbd>⌘</kbd> + <kbd>S</kbd></td></tr><tr><td>Couper, copier, coller (texte et fichiers)</td><td><kbd>⌘</kbd> + <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd></td></tr><tr><td>Tout sélectionner</td><td><kbd>⌘</kbd> + <kbd>A</kbd></td></tr><tr><td>Aperçu d’un fichier</td><td><kbd>Espace</kbd></td></tr>
-  </tbody></table><h3 class="gdh">Au doigt</h3><table class="keys"><tbody><tr><td>Clic droit (menu)</td><td>Appui long sans bouger</td></tr><tr><td>Déplacer un fichier</td><td>Appui puis glisser</td></tr><tr><td>Ouvrir sur le bureau</td><td>Double tap</td></tr><tr><td>Sélectionner plusieurs fichiers</td><td>Glisser dans le vide</td></tr><tr><td>Faire défiler une liste</td><td>Deux doigts</td></tr><tr><td>Ouvrir le dock (applis, fenêtres, recherche)</td><td>Toucher Cayu, en bas à droite</td></tr>
-  </tbody></table><p style="color:var(--cayu-texte-2);font-size:13px">⌘ + Tab et ⌘ + Espace restent réservés à iOS : CayuOS utilise Alt à la place. Sur un clavier Windows, Ctrl remplace ⌘.</p><button class="btnp" data-go>C’est parti</button></div>`;
-  $('[data-go]', b).onclick = () => { D.state.cfg.guided = true; save(); w.close(); };
-  w.onopen = o => { if (o.keys) setTimeout(() => $('[data-keys]', b).scrollIntoView({ behavior: 'smooth' }), 60); };
-  w.onopen(w.opt);
-};
-
-RENDER.cursor = (w, b) => {
-  const st = { type: '—', moves: 0, hover: 0, clicks: 0, right: 0, wheel: 0, touch: 0, log: [] };
-  const mq = q => matchMedia(q).matches ? 'oui' : 'non';
-  b.innerHTML = `<div class="ct"><div class="pad" tabindex="0"><div><b>Zone de test</b><br>Bougez la souris ici sans cliquer, puis faites un clic, un clic droit et tournez la molette.</div><span class="dotm" hidden></span><svg class="ccur" viewBox="0 0 26 28" hidden aria-hidden="true"><path class="cu-encre cu-bord" d="M3 2.5l18 11.6-8 1.9 4.4 8.6-3.4 1.7-4.4-8.6L3 23.5z"/><rect class="cu-pixel" x="5" y="17.5" width="3" height="3"/></svg></div><aside><h4>Ce que reçoit l’application</h4><dl></dl><div class="verdict"></div><h4 style="margin-top:12px">Derniers évènements</h4><ol class="lg" style="margin:0;padding-left:18px;color:var(--cayu-texte-2)"></ol></aside></div>`;
-  const pad = $('.pad', b), dot = $('.dotm', b), cur = $('.ccur', b);
-  const draw = () => {
-    $('dl', b).innerHTML = [['Dernier type de pointeur', st.type], ['Mouvements sans clic (survol)', st.hover], ['Mouvements en appuyant', st.moves], ['Clics', st.clicks], ['Clics droits', st.right], ['Molette', st.wheel], ['Toucher au doigt', st.touch], ['Pointeur précis annoncé', mq('(any-pointer: fine)')], ['Survol annoncé', mq('(any-hover: hover)')]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
-    let v;
-    if (st.hover > 15) v = '✓ La souris transmet ses mouvements : un curseur CayuOS pourra la suivre sur cet appareil.';
-    else if (st.clicks + st.touch > 2 && st.hover === 0) v = 'Seuls les appuis arrivent, pas les mouvements : sur cet appareil, un curseur CayuOS ne pourra pas suivre la souris dans la PWA. À réévaluer en app native.';
-    else v = 'Bougez la souris dans la zone sans cliquer, puis cliquez. Le verdict s’affiche ici.';
-    $('.verdict', b).textContent = v;
-    $('.lg', b).innerHTML = st.log.slice(-6).reverse().map(l => `<li>${esc(l)}</li>`).join('');
-  };
-  const log = s => { st.log.push(s); if (st.log.length > 30) st.log.shift(); };
-  let lastLog = 0;
-  pad.addEventListener('pointermove', e => {
-    st.type = e.pointerType;
-    if (e.buttons) st.moves++; else st.hover++;
-    const r = pad.getBoundingClientRect(), z = X.z ? X.z() : 1;
-    const x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
-    if (e.pointerType === 'mouse' || e.pointerType === 'pen') { cur.removeAttribute('hidden'); dot.hidden = true; cur.style.position = 'absolute'; cur.style.left = x + 'px'; cur.style.top = y + 'px'; }
-    else { dot.hidden = false; cur.setAttribute('hidden', ''); dot.style.left = x + 'px'; dot.style.top = y + 'px'; }
-    if (Date.now() - lastLog > 400) { log(`${e.buttons ? 'glissé' : 'survol'} (${e.pointerType})`); lastLog = Date.now(); }
-    draw();
-  });
-  pad.addEventListener('pointerdown', e => { st.type = e.pointerType; if (e.pointerType === 'touch') st.touch++; if (e.button === 2) st.right++; else st.clicks++; log(`appui bouton ${e.button} (${e.pointerType})`); draw(); });
-  pad.addEventListener('contextmenu', e => { e.preventDefault(); log('menu contextuel demandé'); draw(); });
-  pad.addEventListener('wheel', e => { e.preventDefault(); st.wheel++; log('molette'); draw(); }, { passive: false });
-  pad.addEventListener('pointerleave', () => cur.setAttribute('hidden', ''));
-  draw();
 };

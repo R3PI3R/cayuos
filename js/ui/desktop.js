@@ -5,7 +5,6 @@ import * as db from '../storage/idb.js';
 import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER, estBrouillon, enregistrerSous, fermerBrouillon, abandonnerSiVide, estVide, NOUVEAU_BUREAU, brouillonDans } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
-import { downloadBackup } from './settings.js';
 import { appIcon, galetBtn } from './look.js';
 import { THEMES } from '../core/odf.js';
 import { initEtoile, rendreEtoile, ouvrir as ouvrirEtoile, fermer as fermerEtoile, etoileOuverte } from './etoile.js';
@@ -17,11 +16,9 @@ X.dsel = new Set();
 /* ---------------- affichage : taille et marges ---------------- */
 let zoom = 1;
 X.z = () => zoom;
-export const SCALES = [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15];
 /** Détection automatique : téléphone en paysage, petite tablette, écran normal, grand écran. */
 X.autoScale = () => { const h = Math.min(innerHeight, innerWidth), wd = Math.max(innerHeight, innerWidth); return h < 460 ? 0.72 : h < 640 ? 0.85 : wd > 1800 ? 1.1 : 1; };
 X.applyDisplay = () => {
-  const c = D.state.cfg;
   // 0.8.1 : réglage Affichage retiré : taille et marges automatiques (adaptation à l'écran de diffusion à prévoir)
   zoom = X.autoScale();
   const os = $('#os'), um = '0px';
@@ -138,7 +135,6 @@ function deskMenu(e, d) {
   const ids = [...X.dsel];
   ctx(x, y, [['Nouveau', '', null, false, NOUVEAU_BUREAU.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }]]);
 }
-const sortItems = (cur, fn) => [['name', 'Nom'], ['date', 'Date de modification'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [((cur?.by || 'name') === k ? '✓ ' : '') + l, '', () => fn(k)]);
 const onDesk = e => !e.target.closest('.win,.lp,.dd,.tip');
 scr.addEventListener('contextmenu', e => { if (!onDesk(e)) return; e.preventDefault(); deskMenu(e, e.target.closest('.dic')); });
 ['dragover', 'drop'].forEach(t => scr.addEventListener(t, e => {

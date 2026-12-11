@@ -28,7 +28,6 @@ export const APPS = {
   audio: { t: 'Musiques', w: 620, h: 440 },
   video: { t: 'Vidéos', w: 760, h: 500 },
   settings: { t: 'Paramètres', w: 660, h: 560, one: 1 },
-  guide: { t: 'Bienvenue', w: 540, h: 520, one: 1, hide: 1 },
 };
 export const APP_FOR = { doc: 'text', sheet: 'sheet', pres: 'pres', note: 'notes', img: 'photos', pdf: 'pdf', audio: 'audio', video: 'video' };
 export const appIc = (k, s = 52) => `<span class="aic" style="width:${s}px;height:${s}px">${appIcon(k, s)}</span>`;
@@ -234,13 +233,12 @@ export function longPress(el, fn) {
 }
 
 /* ---------- apparence ---------- */
-const VT = document.documentElement.dataset.theme;
 export function applyTheme() {
   const r = document.documentElement, t = D.state.cfg.theme;
-  if (t === 'auto') { if (VT) r.dataset.theme = VT; else delete r.dataset.theme; } else r.dataset.theme = t;
-  document.body.classList.remove('calm'); // 0.8.1 : réglage « Réduire les animations » retiré
-  // 0.7 : barre d'état de l'iPhone accordée au mode
-  const sombre = r.dataset.theme === 'dark' || (r.dataset.theme !== 'light' && SOMBRE.matches);
+  // 1.0 : le mode est résolu ici (Automatique = réglage du téléphone) ; la feuille de style n'a qu'une version sombre
+  r.dataset.theme = t === 'light' || t === 'dark' ? t : SOMBRE.matches ? 'dark' : 'light';
+  document.body.classList.remove('calm');
+  const sombre = r.dataset.theme === 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#0B0B0C' : '#B9CFC5');
 }
 const SOMBRE = matchMedia('(prefers-color-scheme: dark)');
