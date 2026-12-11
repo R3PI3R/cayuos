@@ -48,39 +48,43 @@ export function hydrateCayu(root = document) {
   root.querySelectorAll('[data-logo]').forEach(el => { el.outerHTML = logo(+el.dataset.logo || 28); });
 }
 
-/* ---------- dossiers ---------- */
-export const dossier = (s = 56, teinte = 'jade') => `<svg class="dossier d-${teinte}" viewBox="0 0 64 52" width="${s}" height="${Math.round(s * 52 / 64)}" aria-hidden="true"><path class="d-onglet" d="M4 10Q4 6 8 6H24Q27 6 29 9L31 12H56Q60 12 60 16V44Q60 48 56 48H8Q4 48 4 44Z"/><rect class="d-corps" x="4" y="17" width="56" height="31" rx="6"/></svg>`;
+/* ---------- dossiers (0.6) : forme de l'icône Fichiers du brief « icônes objets », teintes de dossier du brief principal ---------- */
+export const dossier = (s = 48, teinte = 'sable') => `<svg class="dossier d-${teinte}" viewBox="0 0 56 56" width="${s}" height="${s}" aria-hidden="true"><path class="d-onglet" d="M6 14Q6 11 9 11H21Q23 11 24.5 13L26 15H47Q50 15 50 18V43Q50 46 47 46H9Q6 46 6 43Z"/><rect class="d-corps" x="6" y="19" width="44" height="27" rx="3"/></svg>`;
 
 /* ---------- boutons de fenêtre (galets) ---------- */
-const BTN = { m: '<path d="M7 10h6"/>', x: '<rect x="7" y="6.5" width="6" height="6" rx="1.5"/>', c: '<path d="M7.5 7l5 5M12.5 7l-5 5"/>' };
-export const galetBtn = k => `<svg viewBox="0 0 20 18" width="22" height="18" aria-hidden="true"><ellipse class="g-fond" cx="10" cy="9.5" rx="9" ry="7.5"/><g class="g-picto">${BTN[k]}</g></svg>`;
+const BTN = { m: '<path d="M7 10h6"/>', x: '<rect x="7" y="6.5" width="6" height="6" rx="1.5"/>', c: '<path d="M7.5 7l5 5M12.5 7l-5 5"/>', f: '<rect x="6" y="6.5" width="8" height="6" rx="1.2"/><path d="M10 6.5v6"/>' };
+export const galetBtn = k => `<svg class="galet-${k}" viewBox="0 0 20 18" width="22" height="18" aria-hidden="true"><ellipse class="g-fond" cx="10" cy="9.5" rx="9" ry="7.5"/><g class="g-picto">${BTN[k]}</g></svg>`;
 
-/* ---------- icônes d'applis (gabarit 56 × 56) ---------- */
-export const PICTO = {
-  files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  notes: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-  agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle class="p-teinte" cx="9" cy="7" r="2"/><circle class="p-teinte" cx="15" cy="12" r="2"/><circle class="p-teinte" cx="7" cy="17" r="2"/>',
-  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse cx="12" cy="12" rx="4" ry="9"/>',
-  photos: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 17l4-5 3 3 2-2 3 4"/><circle cx="15.5" cy="9.5" r="1.5"/>',
-  audio: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>',
-  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/>',
-  messages: '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 4v-4H6a2 2 0 0 1-2-2z"/>',
-  trash: '<path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/>',
-  // pictogrammes CayuOS redessinés dans le même style (grille 24, trait 1,9)
-  text: '<path d="M7 3h7l4 4v14H7z"/><path d="M9.5 11h6M9.5 14.5h6M9.5 18h4"/>',
-  sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M10 4v16"/>',
-  pres: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8.5 20h7M7.5 8.5h6M7.5 11.5h4"/>',
-  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path class="p-points" d="M9 12h.01M12 12h.01M15 12h.01M9 15.5h.01M12 15.5h.01M15 15.5h.01M9 18.5h.01M12 18.5h.01M15 18.5h.01"/>',
-  pdf: '<path d="M7 3h7l4 4v14H7z"/><path d="M9.5 13h6M9.5 16.5h4"/>',
-  video: '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10.5l6-3.5v10l-6-3.5"/>',
-  guide: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  cursor: '<path d="M6 3.5l12 7.5-5.2 1.4 3 5.6-2.6 1.4-3-5.6L6 17.5z"/>',
-  grid: '<path class="p-points" d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01"/>',
+/* ---------- icônes d'applis (0.6) : les 12 SVG de référence du brief « icônes objets », copiés tels quels ----------
+   Seules width et height changent selon la taille d'usage. */
+const PAGE = '<path d="M16 6H34L43 15V47Q43 50 40 50H16Q13 50 13 47V9Q13 6 16 6Z" fill="';
+const COIN = '<path d="M34 6V12Q34 15 37 15H43Z" fill="';
+const ENGRENAGE = [0, 45, 90, 135, 180, 225, 270, 315].map(r => `<rect x="25" y="6" width="6" height="8" rx="1.5"${r ? ` transform="rotate(${r} 28 28)"` : ''}/>`).join('');
+export const ICONES = {
+  files: '<path d="M6 14Q6 11 9 11H21Q23 11 24.5 13L26 15H47Q50 15 50 18V43Q50 46 47 46H9Q6 46 6 43Z" fill="#C8A869"/><rect x="6" y="19" width="44" height="27" rx="3" fill="#DBBB79"/>',
+  notes: '<path d="M12 10H44V37L35 46H12Q10 46 10 44V12Q10 10 12 10Z" fill="#CAA03F"/><path d="M35 46V40Q35 37 38 37H44Z" fill="#A28032"/><rect x="16" y="18" width="22" height="2" rx="1" fill="#FFFFFF"/><rect x="16" y="23" width="15" height="2" rx="1" fill="#FFFFFF"/>',
+  text: PAGE + '#446FB1"/>' + COIN + '#36598E"/><rect x="18" y="22" width="20" height="2" rx="1" fill="#FFFFFF"/><rect x="18" y="27" width="20" height="2" rx="1" fill="#FFFFFF"/><rect x="18" y="32" width="20" height="2" rx="1" fill="#FFFFFF"/><rect x="18" y="37" width="12" height="2" rx="1" fill="#FFFFFF"/>',
+  sheet: PAGE + '#398661"/>' + COIN + '#2E6B4E"/><path d="M18 22H38V42H18Z M18 28.5H38 M18 35H38 M25 22V42 M31.5 22V42" fill="none" stroke="#FFFFFF" stroke-width="2"/>',
+  pres: '<rect x="6" y="12" width="44" height="29" rx="3" fill="#CE723F"/><rect x="6" y="41" width="44" height="3" rx="1.5" fill="#A55B32"/><rect x="17" y="29" width="4" height="6" rx="1" fill="#FFFFFF"/><rect x="24" y="24" width="4" height="11" rx="1" fill="#FFFFFF"/><rect x="31" y="20" width="4" height="15" rx="1" fill="#FFFFFF"/><rect x="38" y="26" width="4" height="9" rx="1" fill="#FFFFFF"/>',
+  web: '<circle cx="28" cy="28" r="20" fill="#3587A3"/><ellipse cx="28" cy="28" rx="8" ry="20" fill="none" stroke="#FFFFFF" stroke-width="2"/><path d="M8 28H48M11 18H45M11 38H45" stroke="#FFFFFF" stroke-width="2"/>',
+  calc: '<rect x="14" y="6" width="28" height="44" rx="4" fill="#515862"/><rect x="18" y="10" width="20" height="8" rx="1.5" fill="#41464E"/><g fill="#FFFFFF"><rect x="18" y="24" width="5" height="5" rx="1"/><rect x="18" y="31" width="5" height="5" rx="1"/><rect x="18" y="38" width="5" height="5" rx="1"/><rect x="25.5" y="24" width="5" height="5" rx="1"/><rect x="25.5" y="31" width="5" height="5" rx="1"/><rect x="25.5" y="38" width="5" height="5" rx="1"/><rect x="33" y="24" width="5" height="5" rx="1"/><rect x="33" y="31" width="5" height="5" rx="1"/><rect x="33" y="38" width="5" height="5" rx="1"/></g>',
+  photos: '<rect x="7" y="11" width="42" height="34" rx="3" fill="#BF6A60"/><path d="M11 41L21 29L28 36L33 31L45 41Z" fill="#FFFFFF"/><circle cx="38" cy="20" r="3" fill="#FFFFFF"/>',
+  pdf: PAGE + '#BA4E4E"/>' + COIN + '#953E3E"/><text x="28" y="37" text-anchor="middle" font-family="Rubik, sans-serif" font-weight="600" font-size="9" letter-spacing="0.5" fill="#FFFFFF">PDF</text>',
+  audio: '<rect x="6" y="12" width="44" height="32" rx="3" fill="#B15777"/><g fill="#FFFFFF"><rect x="13" y="25" width="3" height="6" rx="1.5"/><rect x="18" y="21" width="3" height="14" rx="1.5"/><rect x="23" y="18" width="3" height="20" rx="1.5"/><rect x="28" y="23" width="3" height="10" rx="1.5"/><rect x="33" y="20" width="3" height="16" rx="1.5"/><rect x="38" y="24" width="3" height="8" rx="1.5"/><rect x="43" y="26" width="3" height="4" rx="1.5"/></g>',
+  video: '<rect x="6" y="12" width="44" height="32" rx="3" fill="#6A5CB1"/><path d="M24 21L35 28L24 35Z" fill="#FFFFFF"/>',
+  settings: '<g fill="#7A8393">' + ENGRENAGE + '<circle cx="28" cy="28" r="16"/></g><circle cx="28" cy="28" r="6" fill="#FFFFFF"/>',
+  // sans SVG de référence : dessinés selon les règles de dessin du brief (aplat, gris Paramètres, détails blancs de 2 px, ton foncé × 0,8)
+  grid: '<g fill="#7A8393"><rect x="9" y="9" width="17" height="17" rx="3"/><rect x="30" y="9" width="17" height="17" rx="3"/><rect x="9" y="30" width="17" height="17" rx="3"/><rect x="30" y="30" width="17" height="17" rx="3"/></g>',
+  trash: '<rect x="22" y="6" width="12" height="6" rx="2" fill="#626976"/><rect x="10" y="10" width="36" height="6" rx="3" fill="#7A8393"/><path d="M14 18H42L39.5 47Q39.2 50 36.2 50H19.8Q16.8 50 16.5 47Z" fill="#7A8393"/><g fill="#FFFFFF"><rect x="22" y="24" width="2" height="19" rx="1"/><rect x="27" y="24" width="2" height="19" rx="1"/><rect x="32" y="24" width="2" height="19" rx="1"/></g>',
+  guide: '<circle cx="28" cy="28" r="20" fill="#7A8393"/><circle cx="28" cy="19.5" r="2.2" fill="#FFFFFF"/><rect x="26" y="25" width="4" height="14" rx="2" fill="#FFFFFF"/>',
+  cursor: '<path d="M16 8L42 26L31 29L37 42L31 45L25 32L16 40Z" fill="#7A8393"/>',
 };
-/** Teinte moyenne de chaque appli (la plus proche du tableau du brief pour les applis CayuOS). */
-export const TEINTE = { files: 'jade', text: 'jade', guide: 'jade', notes: 'sable', photos: 'sable', pres: 'sable', pdf: 'sable', sheet: 'petale', audio: 'lilas', video: 'lilas', web: 'ciel', calc: 'terminal', settings: 'galet', trash: 'galet', grid: 'galet', cursor: 'galet' };
-export const appIcon = (k, s = 56) => `<svg class="appi t-${TEINTE[k] || 'galet'}" viewBox="0 0 56 56" width="${s}" height="${s}" aria-hidden="true"><rect class="a-fond" x="0.75" y="0.75" width="54.5" height="54.5" rx="16.5"/><g class="a-picto" transform="translate(14 14) scale(1.17)">${PICTO[k] || ''}</g></svg>`;
+/** Documents créés par Textes, Classeurs, Présentations et Notes (0.6) : la page du brief, couleur de l'appli, format écrit dessus. */
+const COUL_DOC = { odt: ['#446FB1', '#36598E'], ods: ['#398661', '#2E6B4E'], odp: ['#CE723F', '#A55B32'], txt: ['#CAA03F', '#A28032'] };
+export const docIcon = (ext, s = 48) => { const [c, f] = COUL_DOC[ext]; return `<svg class="obj" viewBox="0 0 56 56" width="${s}" height="${s}" aria-hidden="true">${PAGE}${c}"/>${COIN}${f}"/><text x="28" y="37" text-anchor="middle" font-family="Rubik, sans-serif" font-weight="600" font-size="9" letter-spacing="0.5" fill="#FFFFFF">${ext.toUpperCase()}</text></svg>`; };
+/** Page grise avec l'extension, pour les fichiers sans appli (même forme que PDF). */
+export const pageExt = (ext, s = 48) => `<svg class="obj" viewBox="0 0 56 56" width="${s}" height="${s}" aria-hidden="true">${PAGE}#7A8393"/>${COIN}#626976"/><text x="28" y="37" text-anchor="middle" font-family="Rubik, sans-serif" font-weight="600" font-size="${ext.length > 3 ? 7.5 : 9}" letter-spacing="0.5" fill="#FFFFFF">${ext}</text></svg>`;
+export const appIcon = (k, s = 48) => `<svg class="obj" viewBox="0 0 56 56" width="${s}" height="${s}" aria-hidden="true">${ICONES[k] || ICONES.grid}</svg>`;
 
 /* ---------- curseurs de réglage : remplissage jade (variable --p, de 0 à 1) ---------- */
 const remplir = r => { const min = +r.min || 0, max = r.max === '' ? 100 : +r.max; r.style.setProperty('--p', max > min ? (r.value - min) / (max - min) : 0); };

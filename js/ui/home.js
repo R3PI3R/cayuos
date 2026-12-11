@@ -1,7 +1,7 @@
 // CayuOS · interface · « Accueil » (portrait) et éditeurs plein écran
 
 import { D, on, save, estimate, importFiles, hydrate, copyBlobs } from './data.js';
-import { chercher, resultatsHTML } from './recherche.js';
+import { chercher, resultatsHTML, champEffacable } from './recherche.js';
 import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures } from './gestures.js';
@@ -30,12 +30,15 @@ export function renderHome() {
   const path = inTrash ? [D.state.N.root, { id: 'trash', name: 'Corbeille' }] : D.fs.path(H.cwd);
   $('#htitle').textContent = path[path.length - 1].name;
   const back = $('#hback');
-  back.hidden = root;
+  back.hidden = true; // 0.6 : navigation par l'arborescence seulement
   back.innerHTML = ic('back', 22, 2.2);
   if (inTrash || root) delete back.dataset.drop; else back.dataset.drop = parentOf(H.cwd);
   const pnav = $('#hpath');
-  pnav.hidden = root;
-  pnav.innerHTML = path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' && i < path.length - 1 ? ` data-drop="${esc(p.id)}"` : ''}>${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('');
+  pnav.hidden = false;
+  // 0.6 : flèche retour à gauche d'« Accueil », grisée à la racine ; elle reçoit aussi les fichiers glissés (dossier parent)
+  const haut = inTrash ? 'root' : root ? null : parentOf(H.cwd);
+  pnav.innerHTML = `<button class="path-retour" data-retour ${haut ? `data-drop="${esc(haut)}"` : 'disabled'} aria-label="Revenir au dossier précédent">${ic('back', 18, 2.2)}</button>` + path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' && i < path.length - 1 ? ` data-drop="${esc(p.id)}"` : ''}>${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('');
+  requestAnimationFrame(() => { pnav.scrollLeft = pnav.scrollWidth; }); // le dossier ouvert reste visible au bout de l'arborescence
   const view = D.state.cfg.homeView;
   $('#htools').innerHTML = (inTrash
     ? `<button class="hbtn" data-a="empty">${ic('trash', 17)} Vider la corbeille</button>`
@@ -44,7 +47,7 @@ export function renderHome() {
   const L = list();
   const grid = $('#hlist');
   grid.className = 'hgrid' + (view === 'list' ? ' list' : '');
-  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"${n.type === 'trashf' ? ' data-drop="trash"' : n.type === 'folder' && !inTrash ? ` data-drop="${esc(n.id)}"` : ''}><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
+  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"${n.type === 'trashf' ? ' data-drop="trash"' : n.type === 'folder' && !inTrash ? ` data-drop="${esc(n.id)}"` : ''}><span class="ico">${ficon(n, 48)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
     : `<p class="empty">${inTrash ? 'La corbeille est vide.' : 'Ce dossier est vide. Touchez « Nouveau » ou importez un fichier depuis le téléphone.'}</p>`;
   hydrate(grid);
   for (const id of [...H.sel]) if (!L.some(n => n.id === id)) H.sel.delete(id);
@@ -140,6 +143,7 @@ function closeMobile() {
 
 /* ---------- évènements ---------- */
 $('#hback').onclick = () => go(parentOf(H.cwd));
+$('#hpath').addEventListener('click', e => { const r = e.target.closest('[data-retour]'); if (r && !r.disabled) { e.stopPropagation(); go(H.cwd === 'trash' ? 'root' : parentOf(H.cwd)); } });
 $('#hpath').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 $('#htools').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a;
@@ -198,7 +202,8 @@ function chercherAccueil() {
   r.innerHTML = actif ? resultatsHTML(q, chercher(q, { max: 30, sans: ['applis', 'reglages'] })) : '';
 }
 $('#hq').addEventListener('input', chercherAccueil);
-$('#hq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#hres .r-item')?.click(); } else if (e.key === 'Escape') { $('#hq').value = ''; chercherAccueil(); } });
+champEffacable($('#hq'), chercherAccueil);
+$('#hq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#hres .r-item')?.click(); } else if (e.key === 'Escape') { $('#hq').value = ''; $('#hq').dispatchEvent(new Event('input')); } });
 $('#hres').addEventListener('click', e => {
   const b = e.target.closest('.r-item'); if (!b) return;
   $('#hq').value = ''; $('#hq').blur(); chercherAccueil();

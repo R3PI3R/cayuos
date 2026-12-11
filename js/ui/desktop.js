@@ -7,6 +7,7 @@ import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
 import { downloadBackup } from './settings.js';
 import { appIcon, galetBtn } from './look.js';
+import { THEMES } from '../core/odf.js';
 import { initEtoile, rendreEtoile, ouvrir as ouvrirEtoile, fermer as fermerEtoile, etoileOuverte } from './etoile.js';
 
 const wins = [];
@@ -66,9 +67,7 @@ export function launchOS() {
     boot.style.opacity = '0'; setTimeout(() => (boot.hidden = true), 300);
     $('#etoile').hidden = false; $('#eCayu').hidden = false; renderDock();
     if (!wins.length) (D.state.session || []).forEach(s => { if (!APPS[s.app] || s.app === 'guide') return; if (s.node && (!D.state.N[s.node] || D.fs.inTrash(s.node))) return; openApp(s.app, { ...s, quiet: 1 }); });
-    if (!D.state.cfg.guided) openApp('guide');
-    const last = D.state.cfg.lastBackup;
-    if (!last || Date.now() - last > 7 * 864e5) setTimeout(() => toast(last ? 'Je n’ai pas vu de sauvegarde depuis plus d’une semaine. On en fait une ?' : 'Je vous conseille de sauvegarder votre bureau : les fichiers sont supprimés avec l’application.', 'Télécharger', downloadBackup), 900);
+    // 0.6 : plus de fenêtre de bienvenue au premier lancement (le guide reste dans le menu Aide) ni de rappel de sauvegarde
   }, calm ? 150 : 950);
 }
 export function quitOS() {
@@ -115,7 +114,7 @@ $('#lp').oncontextmenu = e => {
 /* ---------------- icônes du bureau ---------------- */
 const dic = $('#dicons');
 function renderDicons() {
-  dic.innerHTML = D.fs.kids('bureau', D.state.cfg.deskSort).map(n => `<div class="dic${X.dsel.has(n.id) ? ' sel' : ''}" data-id="${esc(n.id)}"${n.type === 'folder' ? ` data-drop="${esc(n.id)}"` : ''} tabindex="0"><span class="ico">${ficon(n, 46)}</span><span class="nm">${esc(n.name)}</span></div>`).join('');
+  dic.innerHTML = D.fs.kids('bureau', D.state.cfg.deskSort).map(n => `<div class="dic${X.dsel.has(n.id) ? ' sel' : ''}" data-id="${esc(n.id)}"${n.type === 'folder' ? ` data-drop="${esc(n.id)}"` : ''} tabindex="0"><span class="ico">${ficon(n, 48)}</span><span class="nm">${esc(n.name)}</span></div>`).join('');
   hydrate(dic);
   for (const id of [...X.dsel]) if (!D.state.N[id] || D.state.N[id].parent !== 'bureau' || D.fs.inTrash(id)) X.dsel.delete(id);
 }
@@ -136,7 +135,7 @@ function deskMenu(e, d) {
     return ctx(x, y, [many ? { head: `${ids.length} éléments` } : null, ['Ouvrir', '', () => openNode(id), many], ['Aperçu', '', () => previewDlg(n, []), many], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids)], ['Copier', '⌘ C', () => clipFiles('copy', ids)], ['Coller', '⌘ V', () => pasteFiles(n.type === 'folder' && !many ? id : 'bureau'), !X.fclip], '-', ['Renommer…', '', () => askName('Renommer', n.name, v => D.fs.rename(id, v)), many], ['Dupliquer', '', async () => { for (const i of ids) { const r = D.fs.dup(i); if (r) await copyBlobs(r.pairs); } }], ['Exporter / partager…', '', () => exportIds(ids)], menuCouleur(ids), '-', ['Mettre à la corbeille', '⌫', () => trashIds(ids)]]);
   }
   const ids = [...X.dsel];
-  ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }], '-', ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], ['Changer le fond d’écran…', '', () => openApp('settings', { sec: 'wall' })], ['Applications', 'Alt Espace', () => toggleLP(true)], '-', ['À propos de CayuOS', '', () => openApp('settings', { sec: 'about' })], ['Sauvegarder', '⌘ S', saveNow], ['Télécharger la sauvegarde (.cayu)', '', downloadBackup], ['Paramètres…', '', () => openApp('settings')], '-', ['Quitter CayuOS', '', quitOS]]);
+  ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }], '-', ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], ['Changer le fond d’écran…', '', () => openApp('settings', { sec: 'wall' })], '-', ['À propos de CayuOS', '', () => openApp('settings', { sec: 'about' })], ['Télécharger la sauvegarde (.cayu)', '', downloadBackup], ['Paramètres…', '', () => openApp('settings')], '-', ['Quitter CayuOS', '', quitOS]]);
 }
 const sortItems = (cur, fn) => [['name', 'Nom'], ['date', 'Date de modification'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [((cur?.by || 'name') === k ? '✓ ' : '') + l, '', () => fn(k)]);
 const onDesk = e => !e.target.closest('.win,.lp,.dd,.tip');
@@ -186,26 +185,63 @@ async function editCmd(cmd) {
   clipFiles(cmd, f.ids);
 }
 const ctxAppTitle = () => (active ? APPS[active.app].t : 'Bureau');
-function menus() {
-  const es = editState();
-  const filesWin = active && active.app === 'files';
-  const target = filesWin ? active.pasteTarget() : null;
-  return {
-    'Fichier': [['Nouveau fichier', '', null, false, NEW_KINDS.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, target || (t === 'folder' ? 'bureau' : null))])], '-', ['Fermer la fenêtre', 'Alt W', () => active && closeWin(active), !active], ...(filesWin ? ['-', ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length]] : [])],
-    'Édition': [['Couper', '⌘ X', () => editCmd('cut'), !es.cut], ['Copier', '⌘ C', () => editCmd('copy'), !es.copy], ['Coller', '⌘ V', () => editCmd('paste'), !es.paste]],
-    'Affichage': filesWin
-      ? [['Icônes', '', () => active.setView('grid')], ['Liste', '', () => active.setView('list')], '-', ['Trier par', '', null, false, sortItems(active.sort, by => active.setSort(by))], '-', ['Agrandir la fenêtre', 'Alt F', () => toggleMax(active)], ['Applications', 'Alt Espace', () => toggleLP(true)]]
-      : !active
-        ? [['Ranger les icônes', '', () => { D.state.cfg.deskSort = { by: 'name' }; save(); renderDicons(); }], ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], '-', ['Applications', 'Alt Espace', () => toggleLP(true)]]
-        : [['Agrandir la fenêtre', 'Alt F', () => toggleMax(active)], ['Applications', 'Alt Espace', () => toggleLP(true)]],
-    'Fenêtre': [['Réduire', 'Alt M', () => active && minimize(active), !active], ['Agrandir', 'Alt F', () => active && toggleMax(active), !active], ['Fenêtre suivante', 'Alt `', cycle, wins.length < 2], ...(wins.length ? ['-'] : []), ...wins.map(w => [(w === active ? '✓ ' : '') + w.title, '', () => restore(w)])],
-    'Aide': [['Raccourcis clavier', '', () => openApp('guide', { keys: 1 })], ['Guide de démarrage', '', () => openApp('guide')], ['Test du curseur Cayu', '', () => openApp('cursor')]],
-  };
+/* ---------------- menus des fenêtres (0.6) : propres à chaque appli ----------------
+   Textes, Classeurs et Présentations reprennent l'organisation de LibreOffice ; Fichiers garde Fichier et Édition ;
+   les fonctions de fenêtre (réduire, agrandir, disposer) sont sur les boutons de la barre de titre, l'aide au clic droit du bureau. */
+const clic = (w, sel) => { const x = $(sel, w.el); if (x) x.click(); };
+const touche = (w, sel, key, mod) => { const x = $(sel, w.el); if (x) { x.focus(); x.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey: !!mod, ctrlKey: !!mod, bubbles: true })); } };
+const exec = (w, c, v) => (w.cmd ? w.cmd(c, v) : document.execCommand(c, false, v));
+const KIND_DE = { text: 'doc', sheet: 'sheet', pres: 'pres', notes: 'note' };
+function menusDe(w) {
+  const es = editState(), A = APPS[w.app], doc = !!w.node && !!D.state.N[w.node];
+  const fermer = ['Fermer la fenêtre', 'Alt W', () => closeWin(w)];
+  const exporter = ['Exporter / partager…', '', () => exportIds([w.node]), !doc];
+  const ouvrir = t => ['Ouvrir…', '', () => openApp('files', { cwd: D.state.cfg.folders?.[t] && D.state.N[D.state.cfg.folders[t]] ? D.state.cfg.folders[t] : 'documents' })];
+  const nouveau = (t, l) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, null)];
+  const ccp = [['Couper', '⌘ X', () => editCmd('cut'), !es.cut], ['Copier', '⌘ C', () => editCmd('copy'), !es.copy], ['Coller', '⌘ V', () => editCmd('paste'), !es.paste]];
+  const annuler = [['Annuler', '⌘ Z', () => exec(w, 'undo')], ['Rétablir', '⇧ ⌘ Z', () => exec(w, 'redo')]];
+  const toutSel = ['Tout sélectionner', '⌘ A', () => exec(w, 'selectAll')];
+  switch (w.app) {
+    case 'files': return {
+      'Fichier': [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, w.pasteTarget() || (t === 'folder' ? 'bureau' : null))])], ['Importer…', '', () => clic(w, '.ftool input[type=file]'), w.cwd === 'trash'], '-', ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length], '-', fermer],
+      'Édition': [...ccp, '-', ['Tout sélectionner', '⌘ A', () => touche(w, '.items', 'a', true)]],
+    };
+    case 'text': return {
+      'Fichier': [nouveau('doc', 'Nouveau texte'), ouvrir('doc'), '-', exporter, '-', fermer],
+      'Édition': [...annuler, '-', ...ccp, '-', toutSel],
+      'Insertion': [['Liste à puces', '', () => exec(w, 'insertUnorderedList'), !doc], ['Liste numérotée', '', () => exec(w, 'insertOrderedList'), !doc], ['Citation', '', () => exec(w, 'formatBlock', '<blockquote>'), !doc], ['Ligne horizontale', '', () => exec(w, 'insertHorizontalRule'), !doc]],
+      'Format': [['Gras', '⌘ B', () => exec(w, 'bold'), !doc], ['Italique', '⌘ I', () => exec(w, 'italic'), !doc], ['Souligné', '⌘ U', () => exec(w, 'underline'), !doc], '-',
+        ['Style de paragraphe', '', null, !doc, [['Titre', '', () => exec(w, 'formatBlock', '<h1>')], ['Sous-titre', '', () => exec(w, 'formatBlock', '<h2>')], ['Texte', '', () => exec(w, 'formatBlock', '<p>')]]],
+        ['Alignement', '', null, !doc, [['À gauche', '', () => exec(w, 'justifyLeft')], ['Centré', '', () => exec(w, 'justifyCenter')], ['À droite', '', () => exec(w, 'justifyRight')], ['Justifié', '', () => exec(w, 'justifyFull')]]],
+        '-', ['Effacer la mise en forme', '', () => exec(w, 'removeFormat'), !doc]],
+    };
+    case 'sheet': return {
+      'Fichier': [nouveau('sheet', 'Nouveau classeur'), ouvrir('sheet'), '-', exporter, '-', fermer],
+      'Édition': [...ccp, '-', ['Effacer le contenu', 'Suppr', () => touche(w, '.gw', 'Delete'), !doc]],
+    };
+    case 'pres': return {
+      'Fichier': [nouveau('pres', 'Nouvelle présentation'), ouvrir('pres'), '-', exporter, '-', fermer],
+      'Édition': [...ccp],
+      'Diapositive': [['Nouvelle diapositive', '', () => clic(w, '[data-a="add"]'), !doc], ['Dupliquer', '', () => clic(w, '[data-a="dup"]'), !doc], ['Monter', '', () => clic(w, '[data-a="up"]'), !doc], ['Descendre', '', () => clic(w, '[data-a="down"]'), !doc], '-', ['Supprimer la diapositive', '', () => clic(w, '[data-a="del"]'), !doc]],
+      'Insertion': [['Image…', '', () => clic(w, '[data-a="img"]'), !doc]],
+      'Format': [['Mise en page', '', null, !doc, [['Titre', '', () => clic(w, '[data-a="layout"] [data-v="title"]')], ['Contenu', '', () => clic(w, '[data-a="layout"] [data-v="content"]')]]], ['Thème', '', null, !doc, Object.entries(THEMES).map(([k, t]) => [t.name, '', () => clic(w, `[data-theme="${k}"]`)])]],
+      'Diaporama': [['Présenter', '', () => clic(w, '[data-a="play"]'), !doc]],
+    };
+    case 'notes': return {
+      'Fichier': [nouveau('note', 'Nouvelle note'), '-', ['Supprimer la note', '', () => clic(w, '[data-del]'), !doc], '-', fermer],
+      'Édition': [...annuler, '-', ...ccp, '-', toutSel],
+    };
+    case 'pdf': case 'audio': case 'video': case 'photos': return { 'Fichier': [exporter, '-', fermer] };
+    case 'web': case 'calc': return { 'Fichier': [fermer], 'Édition': ccp };
+    default: return { 'Fichier': [fermer] };
+  }
 }
-/* barre de menus dans chaque fenêtre, juste sous la barre de titre (0.5) */
-const MENUS = ['Fichier', 'Édition', 'Affichage', 'Fenêtre', 'Aide'];
-function openTop(w, b) { focus(w); closeMenus(); const r = b.getBoundingClientRect(); ddEl(menus()[b.dataset.m], r.left, r.bottom + 2); b.classList.add('open'); }
+function menus() { return active ? menusDe(active) : {}; }
+/* barre de menus dans chaque fenêtre, juste sous la barre de titre */
+function barreMenus(w) { $('.wmenu', w.el).innerHTML = Object.keys(menusDe(w)).map(k => `<button role="menuitem" data-m="${k}">${k}</button>`).join(''); }
+function openTop(w, b) { focus(w); closeMenus(); const r = b.getBoundingClientRect(); ddEl(menusDe(w)[b.dataset.m] || [], r.left, r.bottom + 2); b.classList.add('open'); }
 function bindMenus(w) {
+  barreMenus(w);
   const m = $('.wmenu', w.el);
   m.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.classList.contains('open')) { closeMenus(); return; } openTop(w, b); });
   m.addEventListener('pointerover', e => { const b = e.target.closest('button'); if (!b || !$('.wmenu button.open', w.el) || b.classList.contains('open')) return; openTop(w, b); });
@@ -231,7 +267,7 @@ export function openApp(app, o = {}) {
   const w = { id: 'w' + Date.now().toString(36) + k, app, node: o.node || null, cwd: o.cwd, view: o.view, sort: o.sort, opt: { ...o }, mobile: false, x: o.x ?? Math.max(8, Math.round((W - ww) / 2 - 60 + k * 28)), y: o.y ?? Math.max(12, Math.round((H - hh) / 2 - 20 + k * 24)), W: ww, H: hh, min: !!o.min, max: !!o.max, title: A.t, z: 0 };
   const el = document.createElement('div');
   el.className = 'win'; el.dataset.id = w.id; el.setAttribute('role', 'dialog');
-  el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wmenu" role="menubar" aria-label="Menus">${MENUS.map(k => `<button role="menuitem" data-m="${k}">${k}</button>`).join('')}</div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
+  el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l f" aria-label="Disposer la fenêtre" aria-haspopup="true">${galetBtn('f')}</button><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wmenu" role="menubar" aria-label="Menus"></div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
   w.el = el;
   w.setTitle = t => { w.title = t; $('.wt', el).textContent = t; if (active === w) updMenu(); };
   w.close = () => closeWin(w);
@@ -275,6 +311,7 @@ function bindWin(w) {
   $('.c', el).onclick = e => { e.stopPropagation(); closeWin(w); };
   $('.m', el).onclick = e => { e.stopPropagation(); minimize(w); };
   $('.x', el).onclick = e => { e.stopPropagation(); toggleMax(w); };
+  $('.f', el).onclick = e => { e.stopPropagation(); focus(w); formes(w, e.currentTarget); };
   tb.addEventListener('dblclick', e => { if (!e.target.closest('.lights')) toggleMax(w); });
   drag(tb, (dx, dy, st) => { if (w.max) return; w.x = Math.min(Math.max(st.x + dx, -w.W + 100), LW() - 100); w.y = Math.min(Math.max(st.y + dy, 0), LH() - 60); place(w); }, () => ({ x: w.x, y: w.y }), e => !e.target.closest('.lights'));
   drag($('.rz', el), (dx, dy, st) => { if (w.max) return; w.W = Math.max(280, st.W + dx); w.H = Math.max(200, st.H + dy); place(w); }, () => ({ W: w.W, H: w.H }));
@@ -314,6 +351,32 @@ function restore(w) {
   focus(w); saveSession();
 }
 function pop(el) { el.style.transform = 'scale(.96)'; el.style.opacity = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = ''; el.style.opacity = ''; })); }
+/* ---------------- formes de fenêtre (0.6) : coin, moitié gauche ou droite, plein écran ---------------- */
+const FORMES = [
+  ['gauche', 'Moitié gauche', [0, 0, .5, 1]], ['droite', 'Moitié droite', [.5, 0, .5, 1]],
+  ['hg', 'Coin en haut à gauche', [0, 0, .5, .5]], ['hd', 'Coin en haut à droite', [.5, 0, .5, .5]],
+  ['bg', 'Coin en bas à gauche', [0, .5, .5, .5]], ['bd', 'Coin en bas à droite', [.5, .5, .5, .5]],
+  ['plein', 'Plein écran', [0, 0, 1, 1]],
+];
+function disposer(w, f) {
+  const W = LW(), H = LH(), g = 6, [x, y, l, h] = f[2];
+  if (f[0] === 'plein') { w.max = true; place(w); saveSession(); return; }
+  w.max = false;
+  w.x = Math.round(x * W + (x ? g / 2 : g)); w.y = Math.round(y * H + (y ? g / 2 : g));
+  w.W = Math.round(l * W - (l < 1 ? g * 1.5 : g * 2)); w.H = Math.round(h * H - (h < 1 ? g * 1.5 : g * 2));
+  place(w); saveSession();
+}
+function formes(w, btn) {
+  closeMenus();
+  const r = btn.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'dd formes'; p.setAttribute('role', 'menu'); p.setAttribute('aria-label', 'Disposer la fenêtre');
+  p.innerHTML = '<div class="hd2">Disposer la fenêtre</div><div class="formes-g">' + FORMES.map(([k, t, [x, y, l, h]]) => `<button role="menuitem" data-f="${k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 36 24" width="36" height="24" aria-hidden="true"><rect class="fo-ecran" x="0.75" y="0.75" width="34.5" height="22.5" rx="3"/><rect class="fo-zone" x="${2 + x * 32}" y="${2 + y * 20}" width="${l * 32}" height="${h * 20}" rx="1.5"/></svg></button>`).join('') + '</div>';
+  document.body.append(p);
+  const pw = p.offsetWidth;
+  p.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.right - pw)) + 'px'; p.style.top = (r.bottom + 6) + 'px';
+  p.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; disposer(w, FORMES.find(f => f[0] === b.dataset.f)); closeMenus(); });
+  p.querySelector('button').focus({ preventScroll: true });
+}
 function toggleMax(w) { if (!w) return; w.max = !w.max; place(w); saveSession(); }
 function cycle() { const vis = wins.filter(w => !w.min).sort((a, b) => a.z - b.z); if (vis.length > 1) focus(vis[0]); }
 export function saveSession() { D.state.session = wins.map(w => ({ app: w.app, node: w.node, cwd: w.cwd, view: w.view, sort: w.sort, x: w.x, y: w.y, W: w.W, H: w.H, min: w.min, max: w.max })); save(); }

@@ -57,6 +57,17 @@ export function chercher(q, { max = 8, sans = [] } = {}) {
   return out;
 }
 
+/** Petite croix au bout d'un champ de recherche : visible dès qu'on tape, efface tout (0.6). */
+export function champEffacable(input, apres) {
+  const x = input.parentElement.querySelector('.champ-eff');
+  const maj = () => { x.hidden = !input.value; };
+  input.addEventListener('input', maj);
+  x.addEventListener('pointerdown', e => e.preventDefault()); // garde le clavier ouvert
+  x.addEventListener('click', e => { e.stopPropagation(); input.value = ''; maj(); apres && apres(); input.focus(); });
+  maj();
+  return maj;
+}
+
 /** HTML des résultats. Le premier est surligné (classe .on). */
 export function resultatsHTML(q, groupes) {
   if (!plat(q).trim()) return '';

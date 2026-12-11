@@ -1,6 +1,6 @@
 // CayuOS service worker : met l'app en cache pour fonctionner hors ligne.
 // Changer VERSION à chaque mise à jour pour forcer le rafraîchissement.
-const VERSION = 'cayuos-v0.5.0';
+const VERSION = 'cayuos-v0.6.0';
 const CORE = [
   './', 'index.html', 'manifest.json', 'css/cayu.css',
   'js/main.js', 'js/ui/data.js', 'js/ui/common.js', 'js/ui/gestures.js', 'js/ui/apps.js', 'js/ui/media.js', 'js/ui/cursor.js', 'js/ui/look.js', 'js/ui/etoile.js', 'js/ui/recherche.js', 'js/ui/settings.js', 'js/ui/home.js', 'js/ui/desktop.js',

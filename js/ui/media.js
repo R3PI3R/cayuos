@@ -254,7 +254,7 @@ RENDER.video = (w, b) => {
   let url = null;
   const draw = () => {
     const L = vids();
-    list.innerHTML = L.length ? L.map(n => `<button data-id="${esc(n.id)}" class="${n.id === w.node ? 'on' : ''}"><span class="ico">${ficon(n, 26)}</span><b>${esc(n.name)}</b></button>`).join('') : '<p class="empty">Aucune vidéo. Importez des fichiers MP4 ou MOV depuis Fichiers.</p>';
+    list.innerHTML = L.length ? L.map(n => `<button data-id="${esc(n.id)}" class="${n.id === w.node ? 'on' : ''}"><span class="ico">${ficon(n, 28)}</span><b>${esc(n.name)}</b></button>`).join('') : '<p class="empty">Aucune vidéo. Importez des fichiers MP4 ou MOV depuis Fichiers.</p>';
   };
   const play = async id => {
     const n = D.state.N[id]; if (!n) return;

@@ -3,7 +3,7 @@
 import { D, hydrate, shareFile, fileFor, copyBlobs, emit, save } from './data.js';
 import { LABEL, BINARY } from '../core/fs.js';
 import { ev, fmt, COLS } from '../core/formulas.js';
-import { cayu, dossier, appIcon, TEINTE } from './look.js';
+import { cayu, dossier, appIcon, pageExt } from './look.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,8 +30,6 @@ export const APPS = {
   settings: { t: 'Paramètres', w: 660, h: 560, one: 1 },
   guide: { t: 'Bienvenue', w: 540, h: 520, one: 1, hide: 1 },
 };
-/** Teinte de l'appli (variable CSS du brief), utilisée par les écrans de départ. */
-for (const k in APPS) APPS[k].c = `var(--cayu-ic-${TEINTE[k] || 'galet'})`;
 export const APP_FOR = { doc: 'text', sheet: 'sheet', pres: 'pres', note: 'notes', img: 'photos', pdf: 'pdf', audio: 'audio', video: 'video' };
 export const appIc = (k, s = 52) => `<span class="aic" style="width:${s}px;height:${s}px">${appIcon(k, s)}</span>`;
 
@@ -49,7 +47,7 @@ export const subOf = n => {
 };
 
 /** Dossiers jaune sable par défaut ; chaque dossier peut prendre une autre couleur de la charte (0.5). */
-export const COULEURS_DOSSIER = [['sable', 'Jaune sable'], ['jade', 'Jade'], ['galet', 'Galet'], ['petale', 'Pétale']];
+export const COULEURS_DOSSIER = [['sable', 'Jaune'], ['jade', 'Jade'], ['galet', 'Galet'], ['petale', 'Pétale']];
 const FOLDER = (s, id) => dossier(s, D.state.N[id]?.tint || 'sable');
 /** Élément de menu « Couleur » pour des dossiers (grisé si la sélection contient autre chose). */
 export function menuCouleur(ids) {
@@ -57,18 +55,23 @@ export function menuCouleur(ids) {
   const cur = ok && ids.length === 1 ? (D.state.N[ids[0]].tint || 'sable') : null;
   return ['Couleur', '', null, !ok, COULEURS_DOSSIER.map(([k, l]) => [(cur === k ? '✓ ' : '') + l, '', () => ids.forEach(i => D.fs.touch(i, { tint: k }))])];
 }
+/* Documents créés par les applis (0.6) : la page blanche de la 0.5, avec l'étiquette du format à la couleur de l'appli. */
 const PAGE = (s, body) => `<svg width="${Math.round(s * 0.83)}" height="${s}" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3a2.5 2.5 0 0 1 2.5-2.5H26L37 11.5V45a2.5 2.5 0 0 1-2.5 2.5h-27A2.5 2.5 0 0 1 5 45z" class="pg-feuille"/><path d="M26 .5V9a2.5 2.5 0 0 0 2.5 2.5H37" class="pg-coin"/>${body}</svg>`;
-const TAG = (txt, t) => `<rect class="pg-etiq e-${t}" x="8" y="28" width="24" height="11" rx="2.5"/><text class="pg-etiq-txt" x="20" y="36.6" text-anchor="middle" font-size="7.5">${txt}</text>`;
+const TAG = (txt, app) => `<rect class="pg-etiq a-${app}" x="8" y="28" width="24" height="11" rx="2.5"/><text class="pg-etiq-txt" x="20" y="36.6" text-anchor="middle" font-size="7.5">${txt}</text>`;
+const PAGES = {
+  doc: () => '<rect class="pg-trait-fort" x="10" y="15" width="16" height="3" rx="1.5"/><rect class="pg-trait" x="10" y="21" width="20" height="2" rx="1"/>' + TAG('ODT', 'text'),
+  sheet: () => '<path class="pg-grille" d="M9 14h22M9 19h22M16 14v11M23.5 14v11"/>' + TAG('ODS', 'sheet'),
+  pres: () => '<rect class="pg-diapo" x="9" y="13" width="22" height="12" rx="1.5"/>' + TAG('ODP', 'pres'),
+  note: () => '<rect class="pg-trait" x="10" y="15" width="20" height="2" rx="1"/><rect class="pg-trait" x="10" y="20" width="16" height="2" rx="1"/>' + TAG('TXT', 'notes'),
+};
+/** Icône d'un élément : documents des applis = page avec étiquette couleur de l'appli ; autres fichiers = icône de leur appli ; dossier = icône Fichiers dans sa teinte. */
+const ICONE_DE = { pdf: 'pdf', img: 'photos', audio: 'audio', video: 'video' };
 export function ficon(n, s = 40) {
-  if (n.type === 'trashf') return `<span class="aic" style="width:${s}px;height:${s}px">${appIcon('trash', s)}</span>`;
+  if (n.type === 'trashf') return appIcon('trash', s);
   if (n.type === 'folder') return FOLDER(s, n.id);
-  if (n.type === 'doc') return PAGE(s, '<rect class="pg-trait-fort" x="10" y="15" width="16" height="3" rx="1.5"/><rect class="pg-trait" x="10" y="21" width="20" height="2" rx="1"/>' + TAG('ODT', 'jade'));
-  if (n.type === 'sheet') return PAGE(s, '<path class="pg-grille" d="M9 14h22M9 19h22M16 14v11M23.5 14v11"/>' + TAG('ODS', 'petale'));
-  if (n.type === 'pres') return PAGE(s, '<rect class="pg-diapo" x="9" y="13" width="22" height="12" rx="1.5"/>' + TAG('ODP', 'sable'));
-  if (n.type === 'note') return PAGE(s, '<rect class="pg-trait" x="10" y="15" width="20" height="2" rx="1"/><rect class="pg-trait" x="10" y="20" width="16" height="2" rx="1"/>' + TAG('TXT', 'sable'));
-  if (n.type === 'img') return `<img class="thumb" alt="" data-blob="${esc(n.id)}" style="width:${Math.round(s * 1.25)}px;height:${s}px">`;
-  const t = { pdf: ['PDF', 'sable'], audio: ['SON', 'lilas'], video: ['VID', 'lilas'] }[n.type] || [(n.name.split('.').pop() || '?').slice(0, 4).toUpperCase(), 'galet'];
-  return PAGE(s, TAG(esc(t[0]), t[1]));
+  if (PAGES[n.type]) return PAGE(s, PAGES[n.type]());
+  if (ICONE_DE[n.type]) return appIcon(ICONE_DE[n.type], s);
+  return pageExt(esc((n.name.split('.').pop() || '?').slice(0, 4).toUpperCase()), s);
 }
 
 /* ---------- aperçu ---------- */

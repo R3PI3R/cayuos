@@ -1,7 +1,7 @@
 // CayuOS · interface · applications (fonctionnent en fenêtre sur le bureau et en plein écran en portrait)
 // Chaque application reçoit un « hôte » w : {app, node, opt, mobile, setTitle(t), close()} et son conteneur b.
 
-import { D, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
+import { D, save, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
 import { cayu } from './look.js';
 import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur } from './common.js';
 import { attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
@@ -31,7 +31,12 @@ RENDER.files = (w, b) => {
   const paint = () => $$('.it', items).forEach(x => x.classList.toggle('sel', w.sel.has(x.dataset.id)));
   w.refresh = () => {
     if (w.cwd !== 'trash' && (!D.state.N[w.cwd] || D.fs.inTrash(w.cwd))) w.cwd = 'root';
-    side.innerHTML = '<h4>Emplacements</h4>' + PLACES.map(([id, t, g]) => `<button class="pl${w.cwd === id ? ' on' : ''}" data-pl="${id}" data-drop="${id}">${ic(g, 17)}${esc(D.state.N[id]?.name || t)}</button>`).join('') + `<button class="pl${w.cwd === 'trash' ? ' on' : ''}" data-pl="trash" data-drop="trash">${ic('trash', 17)}Corbeille</button><div class="smeter"></div>`;
+    // 0.6 : plus de titre « Emplacements » ; la barre peut se réduire à une colonne d'icônes (choix retenu)
+    const mini = !!D.state.cfg.sideMini;
+    side.classList.toggle('mini', mini);
+    const pl = (id, t, g) => `<button class="pl${w.cwd === id ? ' on' : ''}" data-pl="${id}" data-drop="${id}" title="${esc(t)}" aria-label="${esc(t)}">${ic(g, 17)}<span>${esc(t)}</span></button>`;
+    side.innerHTML = PLACES.map(([id, t, g]) => pl(id, D.state.N[id]?.name || t, g)).join('') + pl('trash', 'Corbeille', 'trash') + '<div class="smeter"></div>'
+      + `<button class="side-mini" data-mini aria-label="${mini ? 'Afficher les noms' : 'N’afficher que les icônes'}" title="${mini ? 'Afficher les noms' : 'N’afficher que les icônes'}" aria-pressed="${mini}">${ic('back', 16)}</button>`;
     X.meter?.();
     const path = w.cwd === 'trash' ? [{ id: 'trash', name: 'Corbeille' }] : D.fs.path(w.cwd);
     w.setTitle(path[path.length - 1].name);
@@ -42,7 +47,7 @@ RENDER.files = (w, b) => {
     items.className = 'items ' + w.view + (w.picking ? ' picking' : '');
     if (w.cwd === 'trash') delete items.dataset.drop; else items.dataset.drop = w.cwd;
     const cut = X.fclip?.mode === 'cut' ? new Set(X.fclip.ids) : null;
-    items.innerHTML = L.length ? L.map(n => `<div class="it${w.sel.has(n.id) ? ' sel' : ''}${cut && cut.has(n.id) ? ' cut' : ''}" data-id="${esc(n.id)}"${n.type === 'folder' && w.cwd !== 'trash' ? ` data-drop="${esc(n.id)}"` : ''}><i class="ck"></i><span class="ico">${ficon(n, 40)}</span><span class="nm">${esc(n.name)}</span><span class="mt">${esc(fdate(n.mtime))}</span><span class="sz">${esc(subOf(n))}</span></div>`).join('') : `<p class="empty" style="grid-column:1/-1">${w.cwd === 'trash' ? 'La corbeille est vide.' : 'Dossier vide. Glissez des fichiers ici, ou utilisez Nouveau et Importer.'}</p>`;
+    items.innerHTML = L.length ? L.map(n => `<div class="it${w.sel.has(n.id) ? ' sel' : ''}${cut && cut.has(n.id) ? ' cut' : ''}" data-id="${esc(n.id)}"${n.type === 'folder' && w.cwd !== 'trash' ? ` data-drop="${esc(n.id)}"` : ''}><i class="ck"></i><span class="ico">${ficon(n, 48)}</span><span class="nm">${esc(n.name)}</span><span class="mt">${esc(fdate(n.mtime))}</span><span class="sz">${esc(subOf(n))}</span></div>`).join('') : `<p class="empty" style="grid-column:1/-1">${w.cwd === 'trash' ? 'La corbeille est vide.' : 'Dossier vide. Glissez des fichiers ici, ou utilisez Nouveau et Importer.'}</p>`;
     hydrate(items);
     for (const id of [...w.sel]) if (!L.some(n => n.id === id)) w.sel.delete(id);
   };
@@ -77,6 +82,7 @@ RENDER.files = (w, b) => {
     if (a === 'view') return w.setView(w.view === 'grid' ? 'list' : 'grid');
     if (a === 'pick') { w.picking = !w.picking; if (!w.picking) w.sel.clear(); return w.refresh(); }
     const g = e.target.closest('[data-go]'); if (g) return w.go(g.dataset.go);
+    if (e.target.closest('[data-mini]')) { D.state.cfg.sideMini = !D.state.cfg.sideMini; save(); return w.refresh(); }
     const p = e.target.closest('[data-pl]'); if (p) return w.go(p.dataset.pl);
     if (e.target === items) { w.sel.clear(); paint(); }
   });
@@ -184,6 +190,8 @@ RENDER.text = withStart('text', (w, b) => {
   $('.wtool', b).addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
   $('.wtool', b).addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) { p.focus(); document.execCommand(c.dataset.c); dirty = true; w.flush(); } });
   $('select', b).onchange = e => { p.focus(); document.execCommand('formatBlock', false, '<' + e.target.value + '>'); e.target.value = 'p'; dirty = true; w.flush(); };
+  // 0.6 : commandes des menus Insertion et Format (comme dans LibreOffice Writer)
+  w.cmd = (c, v) => { p.focus(); document.execCommand(c, false, v); dirty = true; count(); w.flush(); };
   p.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.altKey) { const k = e.key.toLowerCase(); if (k === 'b') { e.preventDefault(); document.execCommand('bold'); } if (k === 'i') { e.preventDefault(); document.execCommand('italic'); } if (k === 'u') { e.preventDefault(); document.execCommand('underline'); } } });
   count();
   if (!w.mobile || !n.html) setTimeout(() => p.focus(), 60);
@@ -220,29 +228,40 @@ RENDER.notes = (w, b) => {
     b.innerHTML = '<div class="ned" style="height:100%"></div>';
     return noteEditor(w, $('.ned', b), w.node);
   }
+  // 0.6 : les notes en liste ; une note s'ouvre en grand, avec Supprimer
   let q = '';
-  b.innerHTML = `<div class="nx"><div class="nlist"><div class="nh"><input type="search" placeholder="Rechercher" aria-label="Rechercher une note"><button class="tbtn" data-new aria-label="Nouvelle note">${ic('plus', 16)}</button></div><ul></ul></div><div class="ned"></div></div>`;
-  const ul = $('ul', b), ed = $('.ned', b), nx = $('.nx', b);
+  b.innerHTML = `<div class="nx2"><div class="nbar"><button class="btnp" data-new>${ic('plus', 16)} Nouvelle note</button><input type="search" class="nq" placeholder="Rechercher une note" aria-label="Rechercher une note"></div><div class="nlib"></div><div class="nopen" hidden><div class="nhead"><button class="tbtn" data-back>${ic('back', 16)} Toutes les notes</button><span class="grow"></span><button class="btnd" data-del>${ic('trash', 16)} Supprimer</button></div><div class="ned"></div></div></div>`;
+  const lib = $('.nlib', b), open = $('.nopen', b), ed = $('.ned', b), bar = $('.nbar', b);
   const notes = () => D.fs.all('note').filter(n => !q || (n.name + ' ' + (n.text || '')).toLowerCase().includes(q)).sort((a, c) => c.mtime - a.mtime);
+  const titre = n => esc(n.name.replace(/\.txt$/i, ''));
+  const extrait = (n, k) => esc((n.text || '').split('\n').filter(l => l.trim()).slice(1).join(' ').slice(0, k));
+  const suppr = id => `<button class="ndel" data-del-id="${esc(id)}" aria-label="Supprimer la note">${ic('trash', 15)}</button>`;
   const drawList = () => {
     const L = notes();
-    ul.innerHTML = L.length ? L.map(n => `<li><button data-id="${esc(n.id)}" class="${n.id === w.node ? 'on' : ''}"><b>${esc(n.name.replace(/\.txt$/i, ''))}</b><small>${esc(fdate(n.mtime))} · ${esc(((n.text || '').split('\n').filter(l => l.trim())[1] || '').slice(0, 60))}</small></button></li>`).join('') : '<li class="empty">Aucune note.</li>';
+    if (!L.length) { lib.innerHTML = `<div class="soon"><div>${appIc('notes', 56)}<h3>${q ? 'Aucune note trouvée' : 'Aucune note'}</h3><p>${q ? 'Essayez un autre mot.' : 'Créez votre première note.'}</p></div></div>`; return; }
+    lib.className = 'nlib liste';
+    lib.innerHTML = L.map(n => `<div class="nl"><button class="nl-ouvrir" data-id="${esc(n.id)}">${appIc('notes', 28)}<span><b>${titre(n)}</b><small>${esc(fdate(n.mtime))}${extrait(n, 80) ? ' · ' + extrait(n, 80) : ''}</small></span></button>${suppr(n.id)}</div>`).join('');
   };
   const show = id => {
     w.flush && w.flush();
-    w.node = id;
-    nx.classList.toggle('has', !!id);
-    if (id && D.state.N[id]) noteEditor(w, ed, id, drawList);
-    else { ed.innerHTML = `<div class="soon"><div>${appIc('notes', 56)}<h3>Notes</h3><p>Choisissez une note ou créez-en une.</p></div></div>`; w.setTitle('Notes'); }
-    drawList(); X.saveSession?.();
+    w.node = id && D.state.N[id] ? id : null;
+    const ouvert = !!w.node;
+    open.hidden = !ouvert; lib.hidden = ouvert; bar.hidden = ouvert;
+    if (ouvert) noteEditor(w, ed, w.node);
+    else { w.flush = null; w.setTitle('Notes'); drawList(); }
+    X.saveSession?.();
   };
+  const supprimer = id => { if (id === w.node) { w.flush && w.flush(); w.flush = null; } trashIds([id]); if (id === w.node) show(null); else drawList(); };
   w.show = show;
-  w.refresh = () => { drawList(); if (w.node && (!D.state.N[w.node] || D.fs.inTrash(w.node))) { w.flush = null; show(null); } };
+  w.refresh = () => { if (w.node && (!D.state.N[w.node] || D.fs.inTrash(w.node))) { w.flush = null; show(null); } else if (!w.node) drawList(); };
   b.addEventListener('click', e => {
     if (e.target.closest('[data-new]')) return newFromApp('note', show);
+    if (e.target.closest('[data-back]')) return show(null);
+    if (e.target.closest('[data-del]')) return w.node && supprimer(w.node);
+    const d = e.target.closest('[data-del-id]'); if (d) return supprimer(d.dataset.delId);
     const it = e.target.closest('[data-id]'); if (it) show(it.dataset.id);
   });
-  $('input', b).oninput = e => { q = e.target.value.toLowerCase(); drawList(); };
+  $('.nq', b).oninput = e => { q = e.target.value.toLowerCase(); drawList(); };
   show(w.node && D.state.N[w.node] ? w.node : null);
 };
 

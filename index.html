@@ -27,10 +27,11 @@
     <button class="launch" id="launch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg>Lancer CayuOS</button>
   </header>
   <main class="hwrap">
-    <div class="htitle"><button class="hback" id="hback" aria-label="Dossier parent" hidden></button><h1 id="htitle">Accueil</h1></div>
-    <div class="hsearch"><label class="h-champ"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="hq" type="search" placeholder="Rechercher partout…" aria-label="Rechercher dans vos fichiers et vos notes" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label></div>
+    <!-- 0.6 : plus de grand titre ni de flèche retour ; l'arborescence, agrandie, est au-dessus de la recherche -->
+    <div class="htitle"><button class="hback" id="hback" aria-label="Dossier parent" hidden></button><h1 id="htitle" class="lecteur">Accueil</h1></div>
+    <nav class="path" id="hpath" aria-label="Emplacement"></nav>
+    <div class="hsearch"><label class="h-champ"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="hq" type="search" placeholder="Rechercher partout…" aria-label="Rechercher dans vos fichiers et vos notes" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="champ-eff" aria-label="Effacer la recherche" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></label></div>
     <div class="hres" id="hres" role="listbox" aria-label="Résultats de recherche" hidden></div>
-    <nav class="path" id="hpath" aria-label="Emplacement" hidden></nav>
     <div class="htools" id="htools"></div>
     <div class="hgrid" id="hlist"></div>
     <p class="hnote">Les fichiers présents au départ sont des exemples. Vos données restent sur cet appareil.</p>
@@ -48,19 +49,17 @@
     <div class="tip" id="tip" hidden></div>
     <div class="lp" id="lp" role="dialog" aria-label="Applications"><input id="lpq" placeholder="Rechercher une application" aria-label="Rechercher une application"><div class="lpg" id="lpg"></div></div>
   </div>
-  <div class="boot" id="boot" hidden><span data-cayu="110" data-etat="chargement"></span><p>Cayu prépare votre bureau…</p><i id="bootbar" hidden></i></div>
+  <div class="boot" id="boot" hidden><span data-cayu="110"></span><div class="bar boot-bar" role="progressbar" aria-label="Chargement du bureau"><i id="bootbar"></i></div><p>Cayu prépare votre bureau…</p></div>
   <div class="rot"><span data-cayu="96"></span><b>Tournez votre téléphone</b><p>CayuOS s’utilise en paysage. En portrait, vous retrouvez vos fichiers.</p><button class="launch" id="rotback" style="margin:6px auto 0">Revenir aux fichiers</button></div>
 </div>
 
 <!-- dock en étoile (0.5) : au-dessus des notifications et des fenêtres ; Cayu au-dessus de tout -->
 <div class="etoile" id="etoile" hidden>
-  <div class="e-voile" aria-hidden="true"></div>
-  <svg class="e-fil" id="eFil" aria-hidden="true"><line/></svg>
   <div class="e-branche e-applis" id="eApplis" role="menu" aria-label="Applis"></div>
   <div class="e-branche e-fenetres" id="eFenetres" role="menu" aria-label="Fenêtres ouvertes"></div>
   <div class="e-branche e-recherche" id="eRecherche">
     <div class="e-res" id="eRes" role="listbox" aria-label="Résultats de recherche" hidden></div>
-    <label class="e-champ" id="eChamp"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="eQ" type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+    <label class="e-champ" id="eChamp"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="eQ" type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" class="champ-eff" aria-label="Effacer la recherche" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></label>
   </div>
   <div class="e-bulle" id="eBulle" hidden></div>
 </div>
