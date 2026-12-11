@@ -12,15 +12,14 @@ const texte = html => String(html || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp
 /** Réglages trouvables, avec des mots-clés. */
 export const REGLAGES = [
   ['wall', 'Fond d’écran', 'fond ecran photo sauge image'],
-  ['display', 'Affichage', 'taille interface zoom marges ecran television'],
+  ['theme', 'Apparence', 'apparence mode sombre clair theme nuit'],
+  ['reset', 'Effacer les données', 'effacer donnees reinitialiser supprimer tout'],
   ['dock', 'Dock', 'dock epingler applis ordre'],
   ['save', 'Sauvegarde du bureau', 'sauvegarde cayu restaurer telecharger'],
-  ['folders', 'Dossiers par défaut', 'dossiers defaut enregistrer'],
-  ['cursor', 'Curseur Cayu', 'curseur souris assistivetouch pointeur'],
   ['licences', 'Licences open source', 'licences polices pdf'],
   ['about', 'À propos de CayuOS', 'a propos version'],
 ];
-const GROUPES = [['applis', 'Applis'], ['documents', 'Documents'], ['notes', 'Notes'], ['reglages', 'Réglages']];
+const GROUPES = [['applis', 'Applications'], ['documents', 'Documents'], ['notes', 'Notes'], ['reglages', 'Réglages']];
 
 /** Cherche q. Renvoie au plus `max` résultats, groupés : [{ groupe, titre, items:[{ kind, id, nom, sous, icone }] }]. */
 export function chercher(q, { max = 8, sans = [] } = {}) {

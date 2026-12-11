@@ -2,7 +2,7 @@
 
 import { D, on, save, estimate, importFiles, hydrate, copyBlobs } from './data.js';
 import { chercher, resultatsHTML, champEffacable } from './recherche.js';
-import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash, NOTES, supprimerNote } from './common.js';
+import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash, NOTES, supprimerNote, abandonnerSiVide } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures } from './gestures.js';
 
@@ -120,7 +120,8 @@ export function openMobile(app, id) {
   wrap.innerHTML = `<div class="mtop"><button data-a="back">${ic('back', 20, 2.2)} Accueil</button><span class="mt"></span><button data-a="more" aria-label="Actions">${ic('more', 22)}</button></div><div class="mbody mobile"></div>`;
   document.body.append(wrap);
   const w = { app, node: id, opt: {}, mobile: true };
-  w.setTitle = t => ($('.mt', wrap).textContent = t);
+  // 0.8.1 : dans Notes, les trois points n'apparaissent que sur une note ouverte (Renommer, Exporter, Supprimer)
+  w.setTitle = t => { $('.mt', wrap).textContent = t; const m = $('[data-a="more"]', wrap); if (m) m.style.visibility = app === 'notes' && !(w.node && D.state.N[w.node]) ? 'hidden' : ''; };
   w.close = closeMobile;
   mobileHost = { w, wrap };
   RENDER[app](w, $('.mbody', wrap));
@@ -145,6 +146,7 @@ function closeMobile() {
   const { w, wrap } = mobileHost;
   w.flush && w.flush();
   try { w.onclose && w.onclose(); } catch (e) {}
+  if (w.node) abandonnerSiVide(w.node); // 0.8 : rien de créé s'il n'y a rien d'écrit
   wrap.remove(); mobileHost = null;
   renderHome();
 }

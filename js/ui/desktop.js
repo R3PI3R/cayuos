@@ -2,7 +2,7 @@
 
 import { D, on, save, hydrate, copyBlobs, importFiles } from './data.js';
 import * as db from '../storage/idb.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER, estBrouillon, enregistrerSous, fermerBrouillon } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER, estBrouillon, enregistrerSous, fermerBrouillon, abandonnerSiVide, estVide, NOUVEAU_BUREAU, brouillonDans } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
 import { downloadBackup } from './settings.js';
@@ -22,8 +22,9 @@ export const SCALES = [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15];
 X.autoScale = () => { const h = Math.min(innerHeight, innerWidth), wd = Math.max(innerHeight, innerWidth); return h < 460 ? 0.72 : h < 640 ? 0.85 : wd > 1800 ? 1.1 : 1; };
 X.applyDisplay = () => {
   const c = D.state.cfg;
-  zoom = SCALES[(+c.scale || 0) - 1] || X.autoScale();
-  const os = $('#os'), um = { m: '18px', l: '40px' }[c.margin] || '0px';
+  // 0.8.1 : réglage Affichage retiré : taille et marges automatiques (adaptation à l'écran de diffusion à prévoir)
+  zoom = X.autoScale();
+  const os = $('#os'), um = '0px';
   os.style.setProperty('--z', zoom);
   os.style.setProperty('--um', um);
   document.documentElement.style.setProperty('--um', um); // marges aussi pour Cayu et le dock en étoile
@@ -96,7 +97,7 @@ export function renderDock() { rendreEtoile(); }
 X.renderDock = renderDock;
 X.rendreEtoile = renderDock;
 const tip = $('#tip');
-initEtoile({ wins: () => wins, active: () => active, openApp, openNode: id => openNode(id), restore: w => restore(w), toggleLP: v => toggleLP(v), ouvrirAppli, emptyTrash });
+initEtoile({ wins: () => wins, active: () => active, openApp, openNode: id => openNode(id), restore: w => restore(w), toggleLP: v => toggleLP(v), ouvrirAppli, emptyTrash, quitter: () => quitOS() });
 
 /* ---------------- applications (grille) ---------------- */
 function toggleLP(force) { const lp = $('#lp'); const o = force ?? !lp.classList.contains('on'); lp.classList.toggle('on', o); if (o) { $('#lpq').value = ''; renderLP(); setTimeout(() => $('#lpq').focus(), 30); } }
@@ -135,7 +136,7 @@ function deskMenu(e, d) {
     return ctx(x, y, [many ? { head: `${ids.length} éléments` } : null, ['Ouvrir', '', () => openNode(id), many], ['Aperçu', '', () => previewDlg(n, []), many], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids)], ['Copier', '⌘ C', () => clipFiles('copy', ids)], ['Coller', '⌘ V', () => pasteFiles(n.type === 'folder' && !many ? id : 'bureau'), !X.fclip], '-', ['Renommer…', '', () => askName('Renommer', n.name, v => D.fs.rename(id, v)), many], ['Dupliquer', '', async () => { for (const i of ids) { const r = D.fs.dup(i); if (r) await copyBlobs(r.pairs); } }], ['Exporter / partager…', '', () => exportIds(ids)], menuCouleur(ids), '-', ['Mettre à la corbeille', '⌫', () => trashIds(ids)]]);
   }
   const ids = [...X.dsel];
-  ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }], '-', ['Trier les icônes par', '', null, false, sortItems(D.state.cfg.deskSort, by => { D.state.cfg.deskSort = { by }; save(); renderDicons(); })], ['Changer le fond d’écran…', '', () => openApp('settings', { sec: 'wall' })], '-', ['À propos de CayuOS', '', () => openApp('settings', { sec: 'about' })], ['Télécharger la sauvegarde (.cayu)', '', downloadBackup], ['Paramètres…', '', () => openApp('settings')], '-', ['Quitter CayuOS', '', quitOS]]);
+  ctx(x, y, [['Nouveau', '', null, false, NOUVEAU_BUREAU.map(([t, l]) => [l, '', () => createIn(t, 'bureau')])], '-', ['Couper', '⌘ X', () => clipFiles('cut', ids), !ids.length], ['Copier', '⌘ C', () => clipFiles('copy', ids), !ids.length], ['Coller', '⌘ V', () => pasteFiles('bureau'), !X.fclip], ['Tout sélectionner', '⌘ A', () => { X.dsel = new Set(D.fs.kids('bureau').map(n => n.id)); paintD(); }]]);
 }
 const sortItems = (cur, fn) => [['name', 'Nom'], ['date', 'Date de modification'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [((cur?.by || 'name') === k ? '✓ ' : '') + l, '', () => fn(k)]);
 const onDesk = e => !e.target.closest('.win,.lp,.dd,.tip');
@@ -148,7 +149,7 @@ scr.addEventListener('contextmenu', e => { if (!onDesk(e)) return; e.preventDefa
 
 function createIn(type, pid) {
   if (type === 'folder') return askName('Nouveau dossier', NEW_NAMES.folder, v => D.fs.mk('folder', pid || DEFAULT_PARENT.folder, v));
-  if (pid) openNode(newFile(type, pid));
+  if (pid) brouillonDans(type, pid, openNode);
   else newFromApp(type, openNode);
 }
 
@@ -204,7 +205,7 @@ function menusDe(w) {
   const toutSel = ['Tout sélectionner', '⌘ A', () => exec(w, 'selectAll')];
   switch (w.app) {
     case 'files': return {
-      'Fichier': [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, w.pasteTarget() || (t === 'folder' ? 'bureau' : null))])], ['Importer…', '', () => clic(w, '.ftool input[type=file]'), w.cwd === 'trash'], '-', ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length], '-', fermer],
+      'Fichier': [['Nouveau', '', null, false, NOUVEAU_BUREAU.map(([t, l]) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, w.pasteTarget() || (t === 'folder' ? 'bureau' : null))])], ['Importer…', '', () => clic(w, '.ftool input[type=file]'), w.cwd === 'trash'], '-', ['Vider la corbeille', '', emptyTrash, !D.fs.trashed().length], '-', fermer],
       'Édition': [...ccp, '-', ['Tout sélectionner', '⌘ A', () => touche(w, '.items', 'a', true)]],
     };
     case 'text': return {
@@ -331,6 +332,7 @@ export function closeWin(w, force) {
   if (!force && w.node && estBrouillon(w.node)) { w.flush && w.flush(); return fermerBrouillon(w.node, ok => ok && closeWin(w, true)); }
   w.flush && w.flush();
   try { w.onclose && w.onclose(); } catch (e) {}
+  if (w.node) abandonnerSiVide(w.node); // 0.8 : note ou document resté vide : rien n'est gardé
   const el = w.el; el.classList.add('bye'); setTimeout(() => el.remove(), 170);
   wins.splice(wins.indexOf(w), 1);
   if (active === w) { active = null; const t = topWin(); t ? focus(t) : updMenu(); }
@@ -387,7 +389,7 @@ X.saveSession = saveSession;
 export function flushAll() { wins.forEach(w => w.flush && w.flush()); }
 X.flushAll = flushAll;
 function saveNow() {
-  if (active?.node && estBrouillon(active.node)) { const w = active; w.flush && w.flush(); return enregistrerSous(w.node, () => { w.setTitle(D.state.N[w.node].name); saveSession(); }); }
+  if (active?.node && estBrouillon(active.node)) { const w = active; w.flush && w.flush(); if (estVide(D.state.N[w.node])) return toast('Document vide : rien à enregistrer pour l’instant.'); return enregistrerSous(w.node, () => { w.setTitle(D.state.N[w.node].name); saveSession(); }); }
   flushAll(); saveSession(); save(true); toast('Tout est enregistré sur cet appareil.');
 }
 

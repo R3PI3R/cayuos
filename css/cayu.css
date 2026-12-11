@@ -22,7 +22,7 @@
   --cayu-fichiers:#DBBB79; --cayu-fichiers-arriere:#C8A869; /* brief icônes objets : dossier Fichiers */
   --cayu-app-textes:#446FB1; --cayu-app-classeurs:#398661; --cayu-app-presentations:#CE723F; --cayu-app-notes:#CAA03F;
   --cayu-voile:color-mix(in srgb,var(--cayu-encre) 28%,transparent);
-  --cayu-oeil:#0F1815; --cayu-nervure:#EEF5F2; --cayu-sur-jade:#FFFFFF; --cayu-sur-nuit:#EEF5F2; --cayu-page:#FFFFFF; --cayu-page-2:#F6F9F8; --cayu-page-bord:#D9E2DE; --cayu-page-trait:#D5DDDA; /* 0.7 : fixes dans les deux modes */
+  --cayu-oeil:#0F1815; --cayu-nervure:#EEF5F2; --cayu-sur-jade:#FFFFFF; --cayu-sur-nuit:#EEF5F2; --cayu-page:#FFFFFF; --cayu-page-diapo:#F3EADA; --cayu-pastille-f:var(--cayu-ic-ciel); --cayu-pastille-m:var(--cayu-t-sable); --cayu-pastille-x:var(--cayu-t-jade); --cayu-pastille-c:var(--cayu-t-petale); --cayu-pastille-picto:var(--cayu-encre); --cayu-pastille-c-picto:var(--cayu-danger); --cayu-pastille-inactive:var(--cayu-t-galet); --cayu-pastille-inactive-picto:var(--cayu-encre); --cayu-page-2:#F6F9F8; --cayu-page-bord:#D9E2DE; --cayu-page-trait:#D5DDDA; /* 0.7 : fixes dans les deux modes */
   color-scheme:light;
 }
 body { font-family: var(--cayu-police); color: var(--cayu-encre); }
@@ -71,7 +71,7 @@ kbd,.mono{font-family:var(--cayu-police-mono)}
 /* logo côte à côte : Cayu 1,9 × la taille du texte, espace 14 %, pixel final 12 % à 5 % après le S */
 .logo{display:inline-flex;align-items:center;gap:calc(var(--t) * .14)}
 .logo .cayu{width:calc(var(--t) * 1.9);height:auto}
-.logo b{font:500 var(--t)/1 var(--cayu-police);letter-spacing:-.02em;color:var(--cayu-encre);white-space:nowrap}
+.logo b{position:relative;top:calc(var(--t) * .14);font:500 var(--t)/1 var(--cayu-police);letter-spacing:-.02em;color:var(--cayu-encre);white-space:nowrap}
 .logo.sombre b{color:var(--cayu-sur-nuit)}
 .pixel-final{display:inline-block;width:calc(var(--t) * .12);height:calc(var(--t) * .12);margin-left:calc(var(--t) * .05);background:var(--cayu-jade);vertical-align:baseline}
 
@@ -112,7 +112,7 @@ button:disabled{opacity:.4;cursor:default}
 .pg-trait{fill:var(--cayu-page-trait)}
 .pg-trait-fort{fill:var(--cayu-galet)}
 .pg-grille{fill:none;stroke:var(--cayu-galet);stroke-width:1.2}
-.pg-diapo{fill:var(--cayu-t-sable);stroke:var(--cayu-galet)}
+.pg-diapo{fill:var(--cayu-page-diapo);stroke:var(--cayu-galet)}
 .pg-etiq-txt{fill:var(--cayu-page);font-family:var(--cayu-police);font-weight:500}
 .a-text{fill:var(--cayu-app-textes)}.a-sheet{fill:var(--cayu-app-classeurs)}.a-pres{fill:var(--cayu-app-presentations)}.a-notes{fill:var(--cayu-app-notes)}
 /* dossiers : forme de l'icône Fichiers ; le jaune par défaut reprend les couleurs de l'icône Fichiers, les autres teintes celles du brief principal */
@@ -209,6 +209,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .sheet .box button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border:0;border-radius:var(--cayu-rayon-element);background:none;text-align:left;font-size:15px}
 .sheet .box button:hover{background:var(--cayu-t-jade)}
 .sheet .box button.danger{color:var(--cayu-danger)}
+/* 0.8.1 : menu ouvert à l'endroit touché, sans voile */
+.sheet.pop{display:block;background:transparent}
+.sheet.pop .box{position:fixed;margin:0;width:max-content;min-width:220px;max-width:min(320px,calc(100vw - 16px));overflow:auto;border-radius:var(--cayu-rayon-menu)}
+.sheet.pop .box button{min-height:44px;font-size:14.5px}
 .tree{display:grid;gap:2px;max-height:50vh;overflow:auto;border:1px solid var(--cayu-bordure);border-radius:var(--cayu-rayon-bouton);padding:4px}
 .tree button{display:flex;align-items:center;gap:8px;min-height:38px;border:0;border-radius:var(--cayu-rayon-element);background:none;text-align:left;font-size:14px}
 .tree button.on{background:var(--cayu-t-jade);font-weight:500}
@@ -216,6 +220,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 /* notification : carte blanche en haut à droite, Cayu à gauche */
 .toast{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:250px;max-width:calc(100vw - 24px);padding:10px 14px 10px 10px;border-radius:var(--cayu-rayon-menu);background:var(--cayu-surface);border:1px solid var(--cayu-bordure);box-shadow:var(--cayu-ombre);animation:tin .25s ease-out}
 .toast .tcayu{flex:none}
+.toast{position:relative;padding-right:30px}
+.toast .tfermer{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:none;color:var(--cayu-texte-2);cursor:pointer}
+.toast .tfermer:hover{background:var(--cayu-fond);color:var(--cayu-encre)}
 .toast .tmsg{flex:1;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--cayu-encre)}
 .toast .tbtns{display:flex;gap:6px;width:100%;justify-content:flex-end}
 .toast .btnp{min-height:30px;padding:6px 12px;font-size:12px}
@@ -285,14 +292,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .g-fond{fill:var(--cayu-t-galet)}
 .g-picto{fill:none;stroke:var(--cayu-encre);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 /* 0.6 : galets colorisés avec les teintes douces de la charte (pas de ronds de couleur vive) */
-.galet-f .g-fond{fill:var(--cayu-ic-ciel)}
-.galet-m .g-fond{fill:var(--cayu-t-sable)}
-.galet-x .g-fond{fill:var(--cayu-t-jade)}
-.galet-c .g-fond{fill:var(--cayu-t-petale)}
-.galet-c .g-picto{stroke:var(--cayu-danger)}
+.galet-f .g-fond{fill:var(--cayu-pastille-f)}
+.galet-m .g-fond{fill:var(--cayu-pastille-m)}
+.galet-x .g-fond{fill:var(--cayu-pastille-x)}
+.galet-c .g-fond{fill:var(--cayu-pastille-c)}
+.lights .g-picto{stroke:var(--cayu-pastille-picto)}
+.galet-c .g-picto{stroke:var(--cayu-pastille-c-picto)}
 .l:hover .g-fond{filter:brightness(.92)}
-.win:not(.act) .g-fond{fill:var(--cayu-t-galet)}
-.win:not(.act) .galet-c .g-picto{stroke:var(--cayu-encre)}
+.win:not(.act) .g-fond{fill:var(--cayu-pastille-inactive)}
+.win:not(.act) .lights .g-picto,.win:not(.act) .galet-c .g-picto{stroke:var(--cayu-pastille-inactive-picto)}
 /* menu des formes de fenêtre */
 .formes{min-width:0;padding:6px 8px 8px}
 .formes-g{display:grid;grid-template-columns:repeat(4,auto);gap:6px;padding:4px 2px 0}
@@ -343,6 +351,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .items.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;align-content:start}
 .it{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:10px;text-align:center;font-size:11px;color:var(--cayu-encre)}
 .it .nm{line-height:1.25;overflow-wrap:anywhere}
+.items.grid .it .nm{hyphens:auto;-webkit-hyphens:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .it .ico{height:48px;display:flex;align-items:center;justify-content:center}
 .it.sel{background:var(--cayu-t-jade)}
 .it.cut{opacity:.45}
@@ -654,6 +663,9 @@ html{touch-action:manipulation}
 .e-applis{right:calc(var(--er) + 14px);bottom:calc(var(--eb) + 92px);transform:translateY(16px)}
 .e-fenetres{right:calc(var(--er) + 96px);bottom:calc(var(--eb) + 14px);transform:translateX(16px)}
 .e-recherche{right:calc(var(--er) + 136px);bottom:calc(var(--eb) + 132px + var(--kb));transform:translate(11px,11px);width:220px}
+.e-quitter{left:calc(var(--el) + 12px);top:calc(var(--et) + 12px);transform:translateY(-8px);display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border-radius:16px;border:1px solid var(--cayu-bordure);background:var(--cayu-surface);color:var(--cayu-encre);font:500 13px var(--cayu-police);box-shadow:var(--cayu-ombre);cursor:pointer}
+.e-quitter svg{color:var(--cayu-danger)}
+.e-quitter:hover{background:var(--cayu-t-petale)}
 .etoile.ouvert .e-branche{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity 200ms var(--courbe),transform 200ms var(--courbe),visibility 0s}
 /* éléments des branches : un par un depuis Cayu (20 ms d'écart) à l'ouverture, ensemble à la fermeture */
 .e-app,.e-vig,.e-plus{opacity:0;transition:opacity 150ms var(--courbe)}
@@ -707,7 +719,8 @@ html{touch-action:manipulation}
   .e-liste{grid-template-columns:36px}
   .e-app{width:36px;height:36px}
   .e-app::before{inset:-4px}
-  .e-recherche{left:calc(var(--el) + 12px);right:calc(var(--er) + 12px);top:calc(var(--et) + 12px);bottom:auto;width:auto;transform:translateY(-16px)}
+  .e-recherche{left:calc(var(--el) + 64px);right:calc(var(--er) + 12px);top:calc(var(--et) + 12px);bottom:auto;width:auto;transform:translateY(-16px)}
+  .e-quitter{width:44px;padding:0;justify-content:center}.e-quitter span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .e-res{position:static;width:auto;margin-top:10px;max-height:calc(100vh - var(--et) - var(--kb) - 90px)}
   .e-applis{max-height:calc(100vh - var(--eb) - 92px - var(--et) - 12px - 56px)}
   .e-recherche{display:flex;flex-direction:column-reverse}
@@ -791,6 +804,8 @@ html{touch-action:manipulation}
 .side.mini .pl{width:40px;height:40px;justify-content:center;padding:0}
 .side.mini .pl span,.side.mini .smeter{display:none}
 .fx:has(.side.mini){grid-template-columns:56px minmax(0,1fr)}
+/* 0.8.1 : fenêtre étroite avec la barre latérale réduite : la barre se masque et le contenu reprend toute la largeur */
+@container (max-width:470px){.fx,.fx:has(.side.mini){grid-template-columns:minmax(0,1fr)}.side.mini{display:none}}
 
 /* ---------- 0.6 : vignettes de fenêtres déplaçables, croix de fermeture au survol ---------- */
 .e-vigc{position:relative;display:flex;touch-action:none}
@@ -825,32 +840,55 @@ html{touch-action:manipulation}
 ::-webkit-scrollbar-thumb{background:var(--cayu-defil);border-radius:10px;border:3px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-thumb:hover{background:var(--cayu-defil-survol);background-clip:content-box}
 
-/* ================= 0.7 : mode sombre =================
-   Automatique (réglage de l'iPhone) ou forcé dans Paramètres › Apparence. Mêmes variables, valeurs de nuit
-   tirées de la charte (nuit #111A17, sauge, galet, jade). Les yeux de Cayu restent #0F1815, les icônes ne changent pas. */
+/* ================= 0.8 : mode sombre aux couleurs du système =================
+   Automatique (réglage de l'iPhone) ou forcé dans Paramètres › Apparence. Noirs et gris neutres (comme iOS) ;
+   le fond d'écran sauge de la 0.7 est gardé tel quel ; le jade reste l'accent. Yeux de Cayu #0F1815, icônes inchangées.
+   Pastilles des fenêtres : teintes plus soutenues, picto clair, pour bien ressortir sur le gris. */
 :root[data-theme="dark"]{
-    --cayu-encre:#E6EEEA; --cayu-texte-2:#A1AEA9; --cayu-jade-fonce:#1A8A67;
-    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824; --cayu-fond:#141E1B; --cayu-fond-page:#111A17; --cayu-surface:#1B2622;
-    --cayu-surface-2:#18221F; --cayu-bordure:#2F3D38; --cayu-separateur:#27332F; --cayu-piste:#34423D;
-    --cayu-t-jade:#1D3D32; --cayu-t-sable:#3A3326; --cayu-t-galet:#2A313C; --cayu-t-petale:#3E2B2F; --cayu-t-ciel:#233241;
-    --cayu-danger:#EC7A70; --cayu-etat-horsligne:#6E7887;
-    --cayu-ombre:0 10px 30px rgba(0,0,0,0.45); --cayu-contour-icone:rgba(230,238,234,0.16);
+    --cayu-encre:#F2F2F7; --cayu-texte-2:#AEAEB2; --cayu-jade-fonce:#1A8A67;
+    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824;
     --cayu-fond-galet-1:#2F423B; --cayu-fond-galet-2:#2C3F38; --cayu-fond-galet-3:#334740; --cayu-fond-galet-4:#3A4F47;
-    --cayu-barre-bordure:#2B3833; --cayu-champ-bordure:#3A4843; --cayu-segment:#25312D;
-    --cayu-voile:rgba(0,0,0,0.45); --cayu-defil:color-mix(in srgb,#A1AEA9 40%,transparent);
+    --cayu-fond:#161618; --cayu-fond-page:#0B0B0C; --cayu-surface:#1C1C1E; --cayu-surface-2:#232325;
+    --cayu-bordure:#38383A; --cayu-separateur:#2C2C2E; --cayu-piste:#3A3A3C;
+    --cayu-t-jade:#1E3A30; --cayu-t-sable:#3A3220; --cayu-t-galet:#2C2C2E; --cayu-t-petale:#3D2A2C; --cayu-t-ciel:#22303D;
+    --cayu-danger:#FF6B61; --cayu-etat-horsligne:#8E8E93;
+    --cayu-ombre:0 10px 30px rgba(0,0,0,0.55); --cayu-contour-icone:rgba(255,255,255,0.14);
+    --cayu-barre-bordure:#2C2C2E; --cayu-champ-bordure:#48484A; --cayu-segment:#2C2C2E;
+    --cayu-voile:rgba(0,0,0,0.5); --cayu-defil:color-mix(in srgb,#AEAEB2 40%,transparent);
+    --cayu-pastille-f:#3F72AE; --cayu-pastille-m:#A88232; --cayu-pastille-x:#2E8D69; --cayu-pastille-c:#B44B4E;
+    --cayu-pastille-picto:#F2F2F7; --cayu-pastille-c-picto:#F2F2F7; --cayu-pastille-inactive:#3A3A3C; --cayu-pastille-inactive-picto:#AEAEB2;
     color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --cayu-encre:#E6EEEA; --cayu-texte-2:#A1AEA9; --cayu-jade-fonce:#1A8A67;
-    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824; --cayu-fond:#141E1B; --cayu-fond-page:#111A17; --cayu-surface:#1B2622;
-    --cayu-surface-2:#18221F; --cayu-bordure:#2F3D38; --cayu-separateur:#27332F; --cayu-piste:#34423D;
-    --cayu-t-jade:#1D3D32; --cayu-t-sable:#3A3326; --cayu-t-galet:#2A313C; --cayu-t-petale:#3E2B2F; --cayu-t-ciel:#233241;
-    --cayu-danger:#EC7A70; --cayu-etat-horsligne:#6E7887;
-    --cayu-ombre:0 10px 30px rgba(0,0,0,0.45); --cayu-contour-icone:rgba(230,238,234,0.16);
+    --cayu-encre:#F2F2F7; --cayu-texte-2:#AEAEB2; --cayu-jade-fonce:#1A8A67;
+    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824;
     --cayu-fond-galet-1:#2F423B; --cayu-fond-galet-2:#2C3F38; --cayu-fond-galet-3:#334740; --cayu-fond-galet-4:#3A4F47;
-    --cayu-barre-bordure:#2B3833; --cayu-champ-bordure:#3A4843; --cayu-segment:#25312D;
-    --cayu-voile:rgba(0,0,0,0.45); --cayu-defil:color-mix(in srgb,#A1AEA9 40%,transparent);
+    --cayu-fond:#161618; --cayu-fond-page:#0B0B0C; --cayu-surface:#1C1C1E; --cayu-surface-2:#232325;
+    --cayu-bordure:#38383A; --cayu-separateur:#2C2C2E; --cayu-piste:#3A3A3C;
+    --cayu-t-jade:#1E3A30; --cayu-t-sable:#3A3220; --cayu-t-galet:#2C2C2E; --cayu-t-petale:#3D2A2C; --cayu-t-ciel:#22303D;
+    --cayu-danger:#FF6B61; --cayu-etat-horsligne:#8E8E93;
+    --cayu-ombre:0 10px 30px rgba(0,0,0,0.55); --cayu-contour-icone:rgba(255,255,255,0.14);
+    --cayu-barre-bordure:#2C2C2E; --cayu-champ-bordure:#48484A; --cayu-segment:#2C2C2E;
+    --cayu-voile:rgba(0,0,0,0.5); --cayu-defil:color-mix(in srgb,#AEAEB2 40%,transparent);
+    --cayu-pastille-f:#3F72AE; --cayu-pastille-m:#A88232; --cayu-pastille-x:#2E8D69; --cayu-pastille-c:#B44B4E;
+    --cayu-pastille-picto:#F2F2F7; --cayu-pastille-c-picto:#F2F2F7; --cayu-pastille-inactive:#3A3A3C; --cayu-pastille-inactive-picto:#AEAEB2;
     color-scheme:dark;
   }
 }
+.m-vide{width:40px;flex:none}
+/* 0.8 : explorateur réduit en petit carré : chemin sur sa ligne, boutons dessous, icônes plus serrées */
+@container (max-width:430px){
+  .fm>.ftool{flex-wrap:wrap;row-gap:6px}
+  .fm>.ftool .crumb{flex:1 1 calc(100% - 48px);order:0}
+  .fm>.ftool .grow{display:none}
+  .fm>.ftool .tbtn:not([data-a="back"]){order:1}
+  .fm>.ftool [data-a="new"]{margin-left:auto}
+  .items.grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));padding:8px}
+}
+@container (max-width:300px){
+  .fm>.ftool .tbtn{padding-inline:7px}
+  .items.grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+}
+.a-venir{margin-left:6px;font-size:11px;font-weight:400;font-style:italic;color:var(--cayu-texte-2)}
+.tbtn:disabled{opacity:.55;cursor:default}

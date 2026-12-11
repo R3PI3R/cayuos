@@ -21,7 +21,7 @@ el.style.display = 'none';
 document.body.append(el);
 let shape = '', on = false, x = 0, y = 0, raf = 0, down = false;
 
-const enabled = () => D.state?.cfg?.cursor !== false;
+const enabled = () => false; // 0.8.1 : curseur Cayu retiré (curseur du système)
 function setShape(s) { if (s !== shape) { shape = s; el.innerHTML = SHAPES[s]; } }
 function shapeFor(t) {
   if (!t || !t.closest) return 'arrow';

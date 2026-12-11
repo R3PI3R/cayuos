@@ -3,7 +3,7 @@
 
 import { D, save, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
 import { cayu } from './look.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur, notesApp, supprimerNote, estBrouillon, enregistrerSous, fermerBrouillon } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur, notesApp, supprimerNote, estBrouillon, enregistrerSous, fermerBrouillon, abandonnerSiVide, NOUVEAU_BUREAU, brouillonDans } from './common.js';
 import { surTap, attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
 export { attachLasso };
 import { COLS, ROWS, ev, fmt, shiftFormula } from '../core/formulas.js';
@@ -66,11 +66,12 @@ RENDER.files = (w, b) => {
     i.onpointerdown = e => e.stopPropagation();
   };
   const create = type => {
-    const id = newFile(type, w.cwd === 'trash' ? 'documents' : w.cwd);
-    if (type === 'folder') { w.sel = new Set([id]); w.refresh(); inlineRename(id); }
-    else X.openNode(id);
+    const pid = w.cwd === 'trash' ? 'documents' : w.cwd;
+    if (type !== 'folder') return brouillonDans(type, pid, X.openNode); // 0.8.1 : brouillon, enregistré dans ce dossier
+    const id = newFile(type, pid);
+    w.sel = new Set([id]); w.refresh(); inlineRename(id);
   };
-  const newMenu = (x, y) => ctx(x, y, NEW_KINDS.map(([t, l]) => [l, '', () => create(t)]));
+  const newMenu = (x, y) => ctx(x, y, NOUVEAU_BUREAU.map(([t, l]) => [l, '', () => create(t)]));
   const sortMenu = (x, y) => ctx(x, y, [{ head: 'Trier par' }, ...[['name', 'Nom'], ['date', 'Date de modification'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [(w.sort.by === k ? '✓ ' : '') + l, '', () => w.setSort(k)])]);
   w.open = id => { const n = D.state.N[id]; if (!n) return; if (w.cwd === 'trash') return; if (n.type === 'folder') w.go(id); else X.openNode(id); };
   b.addEventListener('click', e => {
@@ -116,7 +117,7 @@ RENDER.files = (w, b) => {
       ]);
     }
     if (w.cwd === 'trash') return ctx(x, y, [['Vider la corbeille', '', emptyTrash]]);
-    ctx(x, y, [['Nouveau', '', null, false, NEW_KINDS.map(([t, l]) => [l, '', () => create(t)])], ['Importer depuis le téléphone…', '', () => $('input[type=file]', b)?.click()], ['Coller', '⌘ V', () => pasteFiles(w.cwd), !X.fclip], '-', ['Trier par', '', null, false, [['name', 'Nom'], ['date', 'Date'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [(w.sort.by === k ? '✓ ' : '') + l, '', () => w.setSort(k)])], ['Affichage en ' + (w.view === 'grid' ? 'liste' : 'icônes'), '', () => w.setView(w.view === 'grid' ? 'list' : 'grid')]]);
+    ctx(x, y, [['Nouveau', '', null, false, NOUVEAU_BUREAU.map(([t, l]) => [l, '', () => create(t)])], ['Importer depuis le téléphone…', '', () => $('input[type=file]', b)?.click()], ['Coller', '⌘ V', () => pasteFiles(w.cwd), !X.fclip], '-', ['Trier par', '', null, false, [['name', 'Nom'], ['date', 'Date'], ['size', 'Taille'], ['type', 'Type']].map(([k, l]) => [(w.sort.by === k ? '✓ ' : '') + l, '', () => w.setSort(k)])], ['Affichage en ' + (w.view === 'grid' ? 'liste' : 'icônes'), '', () => w.setView(w.view === 'grid' ? 'list' : 'grid')]]);
   };
   items.addEventListener('contextmenu', e => { e.preventDefault(); menuFor(e, e.target.closest('.it')); });
   b.addEventListener('change', e => { if (e.target.matches('input[type=file]')) { importFiles(e.target.files, 'telechargements').then(ids => { if (ids.length) toast(`${ids.length} fichier${ids.length > 1 ? 's' : ''} importé${ids.length > 1 ? 's' : ''} dans Téléchargements`, w.cwd !== 'telechargements' ? 'Voir' : null, () => w.go('telechargements')); }); e.target.value = ''; } });
@@ -171,7 +172,7 @@ function startScreen(w, b, app, onPick) {
 }
 export const withStart = (app, render) => (w, b) => {
   if (!w.node || !D.state.N[w.node]) {
-    if (w.mobile) { w.node = newFile(APPS[app].type, defaultFolder(APPS[app].type)); }
+    if (w.mobile) { w.node = newFile(APPS[app].type, defaultFolder(APPS[app].type)); D.state.N[w.node].neuf = true; }
     else return startScreen(w, b, app, id => { b.onclick = null; if (X.focusExisting?.(app, id, w)) return; w.node = id; render(w, b); X.saveSession?.(); });
   }
   render(w, b);
@@ -225,11 +226,7 @@ function noteEditor(w, host, id, onChange) {
   setTimeout(() => ta.focus(), 60);
 }
 RENDER.notes = (w, b) => {
-  // 0.7 : en portrait, la carte « Notes » ouvre la liste des notes ; une note précise s'ouvre directement
-  if (w.mobile && w.node && D.state.N[w.node]) {
-    b.innerHTML = '<div class="ned" style="height:100%"></div>';
-    return noteEditor(w, $('.ned', b), w.node);
-  }
+  // 0.8 : en portrait aussi, Notes s'ouvre en liste ; une note précise s'ouvre dedans, avec « Supprimer »
   // 0.6 : les notes en liste ; une note s'ouvre en grand, avec Supprimer
   let q = '';
   b.innerHTML = `<div class="nx2"><div class="nbar"><button class="btnp" data-new>${ic('plus', 16)} Nouvelle note</button><input type="search" class="nq" placeholder="Rechercher une note" aria-label="Rechercher une note"></div><div class="nlib"></div><div class="nopen" hidden><div class="nhead"><button class="tbtn" data-back>${ic('back', 16)} Toutes les notes</button><span class="grow"></span><button class="btnd" data-del>${ic('trash', 16)} Supprimer</button></div><div class="ned"></div></div></div>`;
@@ -246,6 +243,7 @@ RENDER.notes = (w, b) => {
   };
   const show = id => {
     w.flush && w.flush();
+    if (w.node && w.node !== id) abandonnerSiVide(w.node); // 0.8 : une note vide disparaît en quittant
     w.node = id && D.state.N[id] ? id : null;
     const ouvert = !!w.node;
     open.hidden = !ouvert; lib.hidden = ouvert; bar.hidden = ouvert;

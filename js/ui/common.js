@@ -104,9 +104,10 @@ export function toast(msg, btn, fn, pos) {
   const t = document.createElement('div');
   const [etat, yeux] = etatDe(String(msg));
   t.className = 'toast'; t.setAttribute('role', 'status');
-  t.innerHTML = `<span class="tcayu">${cayu(46, { etat, yeux })}</span><span class="tmsg">${esc(msg)}</span>${btn ? `<span class="tbtns"><button class="btnp">${esc(btn)}</button></span>` : ''}`;
+  t.innerHTML = `<span class="tcayu">${cayu(46, { etat, yeux })}</span><span class="tmsg">${esc(msg)}</span>${btn ? `<span class="tbtns"><button class="btnp">${esc(btn)}</button></span>` : ''}<button class="tfermer" aria-label="Fermer la notification"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
   host.append(t);
-  if (btn) $('button', t).onclick = () => { t.remove(); fn(); };
+  if (btn) $('.btnp', t).onclick = () => { t.remove(); fn(); };
+  $('.tfermer', t).onclick = () => t.remove(); // 0.8.1 : petite croix pour fermer
   clearTimeout(toastT);
   toastT = setTimeout(() => t.remove(), btn ? 9000 : 3600);
 }
@@ -147,9 +148,28 @@ export function actionSheet(title, items) {
   const d = document.createElement('div');
   d.className = 'sheet';
   d.innerHTML = `<div class="box" role="menu">${title ? `<h4>${esc(title)}</h4>` : ''}${items.map((a, i) => `<button data-i="${i}" class="${a.danger ? 'danger' : ''}" ${a.disabled ? 'disabled' : ''}>${a.icon ? (G[a.icon] ? ic(a.icon, 20) : a.icon) : ''}${esc(a.label)}</button>`).join('')}<button data-i="-1" style="justify-content:center;font-weight:500">Annuler</button></div>`;
+  // 0.8.1 : le menu s'ouvre là où l'on a touché (sous les trois points, ou au doigt après un appui long)
+  const ici = dernierAppui && Date.now() - dernierAppui.t < 2000 ? dernierAppui : null;
+  if (ici) d.classList.add('pop');
   document.body.append(d);
-  d.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (e.target === d || b) { d.remove(); if (b && +b.dataset.i >= 0) items[+b.dataset.i].fn(); } });
+  if (ici) {
+    const box = $('.box', d), W = innerWidth, H = innerHeight, m = 8, bw = box.offsetWidth, bh = Math.min(box.offsetHeight, H - 2 * m);
+    const r = ici.rect || { left: ici.x, right: ici.x, top: ici.y, bottom: ici.y };
+    let x = ici.rect ? r.right - bw : r.left, y = r.bottom + 4;
+    if (y + bh > H - m) y = r.top - bh - 4 >= m ? r.top - bh - 4 : Math.max(m, H - m - bh);
+    box.style.left = Math.max(m, Math.min(x, W - bw - m)) + 'px';
+    box.style.top = y + 'px';
+    box.style.maxHeight = (H - 2 * m) + 'px';
+  }
+  d.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (e.target === d || b) { d.remove(); if (ici) dernierAppui = { ...ici, t: Date.now() }; if (b && +b.dataset.i >= 0) items[+b.dataset.i].fn(); } });
 }
+/** Dernier endroit touché ou cliqué : un bouton (trois points…) sert d'ancre, sinon le point du doigt. */
+let dernierAppui = null;
+addEventListener('pointerdown', e => {
+  if (e.target.closest?.('.sheet')) return;
+  const el = e.target.closest?.('button');
+  dernierAppui = { t: Date.now(), x: e.clientX, y: e.clientY, rect: el ? el.getBoundingClientRect() : null };
+}, true);
 /** Choix d'un dossier de destination. */
 export function pickFolder(title, exclude, cb, okLabel = 'Déplacer ici') {
   const ex = new Set(exclude.flatMap(id => [id, ...D.fs.descendants(id)]));
@@ -218,10 +238,10 @@ const VT = document.documentElement.dataset.theme;
 export function applyTheme() {
   const r = document.documentElement, t = D.state.cfg.theme;
   if (t === 'auto') { if (VT) r.dataset.theme = VT; else delete r.dataset.theme; } else r.dataset.theme = t;
-  document.body.classList.toggle('calm', !!D.state.cfg.calm);
+  document.body.classList.remove('calm'); // 0.8.1 : réglage « Réduire les animations » retiré
   // 0.7 : barre d'état de l'iPhone accordée au mode
   const sombre = r.dataset.theme === 'dark' || (r.dataset.theme !== 'light' && SOMBRE.matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#111A17' : '#B9CFC5');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#0B0B0C' : '#B9CFC5');
 }
 const SOMBRE = matchMedia('(prefers-color-scheme: dark)');
 SOMBRE.addEventListener?.('change', () => D.state && applyTheme());
@@ -235,6 +255,17 @@ export const DEFAULT_PARENT = { folder: 'bureau' };
 export const KIND_LABEL = { note: 'Notes', doc: 'Textes', sheet: 'Classeurs', pres: 'Présentations' };
 export const NEW_NAMES = { folder: 'Nouveau dossier', note: 'Nouvelle note', doc: 'Sans titre', sheet: 'Sans titre', pres: 'Sans titre' };
 export const NEW_KINDS = [['folder', 'Dossier', 'files'], ['doc', 'Document texte', 'text'], ['sheet', 'Classeur', 'sheet'], ['pres', 'Présentation', 'pres']];
+/** 0.8.1 : menus « Nouveau » du bureau (clic droit, Fichier) : avec Note, qui ouvre Notes sur une nouvelle note. */
+export const NOUVEAU_BUREAU = [...NEW_KINDS, ['note', 'Note', 'notes']];
+/** 0.8.1 : Nouveau depuis un dossier (clic droit) : le document s'ouvre en brouillon ; il n'est créé dans ce dossier
+ *  qu'au premier enregistrement (dès un caractère, la question est posée à la fermeture). */
+export function brouillonDans(type, pid, ouvrir) {
+  if (type === 'note') return newFromApp('note', ouvrir);
+  const cible = pid && D.state.N[pid] && pid !== 'trash' && !D.fs.inTrash(pid) ? pid : null;
+  const id = D.fs.mk(type, BROUILLONS, NEW_NAMES[type], { ...FIELDS(type), ...(cible ? { cible } : {}) });
+  ouvrir && ouvrir(id);
+  return id;
+}
 const FIELDS = type => ({ doc: { html: '' }, sheet: { cells: {} }, pres: { theme: 'sable', slides: [{ layout: 'title', title: '', body: '' }] }, note: { text: '', autoName: true } }[type] || {});
 export const pathLabel = id => D.fs.path(id).filter(n => n.id !== 'root').map(n => n.name).join(' › ') || 'Accueil';
 /** Création dans un dossier précis (depuis Fichiers, l'accueil, le bureau). */
@@ -252,7 +283,8 @@ export const notesApp = () => Object.values(D.state.N).filter(n => n.parent === 
 /** « Enregistrer » un brouillon : nom et dossier, puis il devient un vrai fichier. */
 export function enregistrerSous(id, cb) {
   const n = D.state.N[id]; if (!n) return;
-  const def = defaultFolder(n.type) || 'documents';
+  const ok = f => f && D.state.N[f] && D.state.N[f].type === 'folder' && !D.fs.inTrash(f);
+  const def = ok(n.cible) ? n.cible : defaultFolder(n.type) || 'documents';
   let chosen = def;
   const rows = [];
   const walk = (fid, depth) => {
@@ -269,11 +301,31 @@ export function enregistrerSous(id, cb) {
     $('form', d).onsubmit = e => {
       e.preventDefault(); if (!i.value.trim()) return i.focus();
       close();
-      D.fs.mv(id, chosen); D.fs.rename(id, i.value.trim());
+      delete n.cible; D.fs.mv(id, chosen); D.fs.rename(id, i.value.trim());
       toast(`Enregistré dans ${pathLabel(chosen)}`);
       cb && cb(id);
     };
   });
+}
+/* ---------- 0.8 : un document sans contenu n'est ni enregistré ni gardé ---------- */
+const sansBalises = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&nbsp;|\u00a0|\u200b/g, '').trim();
+/** Vrai si le document n'a aucun caractère (ni image, ni tableau). */
+export function estVide(n) {
+  if (!n) return true;
+  if (n.type === 'note') return !String(n.text || '').trim();
+  if (n.type === 'doc') return !sansBalises(n.html) && !/<(img|table|hr|video|audio)\b/i.test(n.html || '');
+  if (n.type === 'sheet') return !Object.values(n.cells || {}).some(v => String(v ?? '').trim());
+  if (n.type === 'pres') return !(n.slides || []).some(s => sansBalises(s.title) || sansBalises(s.body) || s.img);
+  return false;
+}
+/** À la fermeture : un brouillon, une note ou un document tout juste créé depuis une appli, resté vide, disparaît
+ *  sans question. Renvoie true s'il a été supprimé. */
+export function abandonnerSiVide(id) {
+  const n = D.state.N[id]; if (!n) return false;
+  const nouveau = n.parent === BROUILLONS || n.parent === NOTES || n.neuf;
+  if (nouveau && estVide(n)) { D.fs.purge(id); return true; }
+  if (n.neuf && !estVide(n)) delete n.neuf;
+  return false;
 }
 /** Supprimer une note de l'app Notes (pas de corbeille de fichiers : la notification propose Annuler). */
 export function supprimerNote(id, apres) {
@@ -284,7 +336,7 @@ export function supprimerNote(id, apres) {
 }
 /** Fermer un brouillon : demander s'il faut l'enregistrer. fin(true) = la fenêtre peut se fermer. */
 export function fermerBrouillon(id, fin) {
-  if (!estBrouillon(id)) return fin(true);
+  if (!estBrouillon(id) || abandonnerSiVide(id)) return fin(true);
   dialog(`<h3>Enregistrer ce document ?</h3><p class="meta">« ${esc(D.state.N[id].name)} » n’a pas encore été enregistré. Sans enregistrement, il sera perdu.</p><div class="row"><button type="button" class="tbtn" data-x>Annuler</button><button type="button" class="btnd" data-non>Ne pas enregistrer</button><button class="btnp">Enregistrer…</button></div>`, (d, close) => {
     $('[data-non]', d).onclick = () => { close(); D.fs.purge(id); fin(true); };
     $('form', d).onsubmit = e => { e.preventDefault(); close(); enregistrerSous(id, () => fin(true)); };

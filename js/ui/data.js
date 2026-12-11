@@ -4,7 +4,7 @@ import * as db from '../storage/idb.js';
 import { createFS, seedState, migrateV1, migrateV2, BINARY, DEFAULT_FOLDERS } from '../core/fs.js';
 import { buildCayu, readCayu, importFile, exportNode } from '../core/convert.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.9.0';
 export const D = { state: null, fs: null, persistent: true, listeners: new Set() };
 const urls = new Map();
 
@@ -45,6 +45,8 @@ function adopt(state) {
   // brouillons qui ne sont plus ouverts dans une fenêtre : abandonnés
   const ouverts = new Set((state.session || []).map(w => w.node));
   for (const n of Object.values(N)) if (n.parent === 'brouillons' && !ouverts.has(n.id)) delete N[n.id];
+  // 0.8 : notes restées vides (fermeture brutale) : supprimées
+  for (const n of Object.values(N)) if (n.parent === 'notes-app' && n.type === 'note' && !String(n.text || '').trim() && !ouverts.has(n.id)) delete N[n.id];
   D.state = state;
   D.fs = createFS(state, (kind, info) => {
     if (kind === 'purge') { info.ids.forEach(revoke); db.delBlobs(info.ids).catch(() => {}); }

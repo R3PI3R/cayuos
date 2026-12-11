@@ -197,6 +197,7 @@ export function initEtoile(a) {
   api = a;
   const E = el('#etoile'), C = el('#eCayu'), bulle = el('#eBulle');
   C.addEventListener('click', e => { basculer({ clavier: e.detail === 0 }); });
+  el('#eQuitter').addEventListener('click', () => { fermer(); api.quitter && api.quitter(); }); // 0.8.1 : Quitter CayuOS, en haut à gauche
   C.addEventListener('keydown', e => { if (e.key === 'Escape' && ouvert) { e.preventDefault(); fermer({ clavier: true }); } });
   E.addEventListener('click', e => {
     if (avaler) { avaler = false; return; }
