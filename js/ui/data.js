@@ -4,7 +4,7 @@ import * as db from '../storage/idb.js';
 import { createFS, seedState, migrateV1, migrateV2, BINARY, DEFAULT_FOLDERS } from '../core/fs.js';
 import { buildCayu, readCayu, importFile, exportNode } from '../core/convert.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 export const D = { state: null, fs: null, persistent: true, listeners: new Set() };
 const urls = new Map();
 
@@ -32,6 +32,19 @@ function adopt(state) {
   state.session = state.session || [];
   // 0.5 : applis épinglées au dock en étoile (liste par défaut du brief + applis ajoutées à l'ancien dock)
   if (!Array.isArray(state.cfg.pins)) state.cfg.pins = [...PINS_DEFAUT, ...(state.cfg.dock || []).filter(k => !PINS_DEFAUT.includes(k))];
+  // 0.7 : notes rangées dans l'app Notes (plus dans les fichiers) et brouillons de documents
+  const N = state.N, t = Date.now();
+  if (!N['notes-app']) N['notes-app'] = { id: 'notes-app', name: 'Notes', type: 'folder', parent: null, mtime: t };
+  if (!N.brouillons) N.brouillons = { id: 'brouillons', name: 'Brouillons', type: 'folder', parent: null, mtime: t };
+  if (!state.cfg.notesV7) {
+    const dansNotes = id => { let p = N[id], g = 0; while (p && g++ < 64) { if (p.id === 'f-notes') return true; p = N[p.parent]; } return false; };
+    for (const n of Object.values(N)) if (n.type === 'note' && !n.trash && n.parent !== 'trash' && n.parent !== 'notes-app' && (n.autoName || dansNotes(n.id))) n.parent = 'notes-app';
+    if (N['f-notes'] && !Object.values(N).some(n => n.parent === 'f-notes')) delete N['f-notes'];
+    state.cfg.notesV7 = true;
+  }
+  // brouillons qui ne sont plus ouverts dans une fenêtre : abandonnés
+  const ouverts = new Set((state.session || []).map(w => w.node));
+  for (const n of Object.values(N)) if (n.parent === 'brouillons' && !ouverts.has(n.id)) delete N[n.id];
   D.state = state;
   D.fs = createFS(state, (kind, info) => {
     if (kind === 'purge') { info.ids.forEach(revoke); db.delBlobs(info.ids).catch(() => {}); }
@@ -138,7 +151,9 @@ export async function restoreFrom(file) {
   await db.clearAll();
   urls.forEach(u => URL.revokeObjectURL(u)); urls.clear();
   await putBlobs(r.blobs);
+  const dejaV7 = r.state.cfg?.notesV7;
   r.state.cfg = Object.assign({}, keep, r.state.cfg, { lastBackup: Date.now() });
+  if (!dejaV7) delete r.state.cfg.notesV7; // une sauvegarde d'avant la 0.7 : ses notes passent dans l'app Notes
   await db.setState(r.state);
   adopt(r.state);
   emit('restore', {});

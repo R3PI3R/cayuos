@@ -42,6 +42,7 @@ export const fdate = t => {
 };
 export const subOf = n => {
   if (n.type === 'trashf') { const k = D.fs.trashed().length; return k ? `${k} élément${k > 1 ? 's' : ''}` : 'Vide'; }
+  if (n.type === 'notesf') { const k = notesApp().length; return k ? `${k} note${k > 1 ? 's' : ''}` : 'Aucune note'; }
   if (n.type === 'folder') { const k = D.fs.kids(n.id).length; return k ? `${k} élément${k > 1 ? 's' : ''}` : 'Vide'; }
   return fsize(D.fs.sizeOf(n));
 };
@@ -68,6 +69,7 @@ const PAGES = {
 const ICONE_DE = { pdf: 'pdf', img: 'photos', audio: 'audio', video: 'video' };
 export function ficon(n, s = 40) {
   if (n.type === 'trashf') return appIcon('trash', s);
+  if (n.type === 'notesf') return appIcon('notes', s);
   if (n.type === 'folder') return FOLDER(s, n.id);
   if (PAGES[n.type]) return PAGE(s, PAGES[n.type]());
   if (ICONE_DE[n.type]) return appIcon(ICONE_DE[n.type], s);
@@ -217,7 +219,12 @@ export function applyTheme() {
   const r = document.documentElement, t = D.state.cfg.theme;
   if (t === 'auto') { if (VT) r.dataset.theme = VT; else delete r.dataset.theme; } else r.dataset.theme = t;
   document.body.classList.toggle('calm', !!D.state.cfg.calm);
+  // 0.7 : barre d'état de l'iPhone accordée au mode
+  const sombre = r.dataset.theme === 'dark' || (r.dataset.theme !== 'light' && SOMBRE.matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sombre ? '#111A17' : '#B9CFC5');
 }
+const SOMBRE = matchMedia('(prefers-color-scheme: dark)');
+SOMBRE.addEventListener?.('change', () => D.state && applyTheme());
 /** Fond d'écran sauge : dégradé (CSS), quatre galets ton sur ton qui débordent, quatre pixels jade en bas à droite. */
 export function wallScene() {
   return '<i class="wg wg1"></i><i class="wg wg2"></i><i class="wg wg3"></i><i class="wg wg4"></i><i class="fpx fpx1"></i><i class="fpx fpx2"></i><i class="fpx fpx3"></i><i class="fpx fpx4"></i>';
@@ -227,13 +234,61 @@ export function wallScene() {
 export const DEFAULT_PARENT = { folder: 'bureau' };
 export const KIND_LABEL = { note: 'Notes', doc: 'Textes', sheet: 'Classeurs', pres: 'Présentations' };
 export const NEW_NAMES = { folder: 'Nouveau dossier', note: 'Nouvelle note', doc: 'Sans titre', sheet: 'Sans titre', pres: 'Sans titre' };
-export const NEW_KINDS = [['folder', 'Dossier', 'files'], ['note', 'Note', 'notes'], ['doc', 'Document texte', 'text'], ['sheet', 'Classeur', 'sheet'], ['pres', 'Présentation', 'pres']];
+export const NEW_KINDS = [['folder', 'Dossier', 'files'], ['doc', 'Document texte', 'text'], ['sheet', 'Classeur', 'sheet'], ['pres', 'Présentation', 'pres']];
 const FIELDS = type => ({ doc: { html: '' }, sheet: { cells: {} }, pres: { theme: 'sable', slides: [{ layout: 'title', title: '', body: '' }] }, note: { text: '', autoName: true } }[type] || {});
 export const pathLabel = id => D.fs.path(id).filter(n => n.id !== 'root').map(n => n.name).join(' › ') || 'Accueil';
 /** Création dans un dossier précis (depuis Fichiers, l'accueil, le bureau). */
 export function newFile(type, pid) {
+  if (type === 'note') return D.fs.mk('note', NOTES, NEW_NAMES.note, FIELDS('note')); // 0.7 : une note vit dans l'app Notes
   const parent = pid && D.state.N[pid] && pid !== 'trash' && !D.fs.inTrash(pid) ? pid : 'documents';
   return D.fs.mk(type, parent, NEW_NAMES[type], FIELDS(type));
+}
+
+/* ---------- 0.7 : notes dans l'app, documents en brouillon jusqu'au premier enregistrement ---------- */
+/** Conteneurs cachés (hors de l'arborescence) : les notes de l'app Notes et les brouillons pas encore enregistrés. */
+export const NOTES = 'notes-app', BROUILLONS = 'brouillons';
+export const estBrouillon = id => D.state.N[id]?.parent === BROUILLONS;
+export const notesApp = () => Object.values(D.state.N).filter(n => n.parent === NOTES && n.type === 'note');
+/** « Enregistrer » un brouillon : nom et dossier, puis il devient un vrai fichier. */
+export function enregistrerSous(id, cb) {
+  const n = D.state.N[id]; if (!n) return;
+  const def = defaultFolder(n.type) || 'documents';
+  let chosen = def;
+  const rows = [];
+  const walk = (fid, depth) => {
+    const f = D.state.N[fid];
+    rows.push(`<button type="button" data-id="${esc(fid)}" class="${fid === def ? 'on' : ''}" style="padding-left:${8 + depth * 18}px">${FOLDER(20, fid)}${esc(f.name)}</button>`);
+    D.fs.kids(fid).filter(k => k.type === 'folder').forEach(k => walk(k.id, depth + 1));
+  };
+  walk('root', 0);
+  const base = n.name.replace(/\.(odt|ods|odp)$/i, '');
+  dialog(`<h3>Enregistrer ${{ doc: 'le document', sheet: 'le classeur', pres: 'la présentation' }[n.type] || 'le fichier'}</h3><label class="meta" for="dlgin">Nom</label><input type="text" id="dlgin" value="${esc(base)}" autocomplete="off"><p class="meta">Dossier</p><div class="tree">${rows.join('')}</div><div class="row"><button type="button" class="tbtn" data-x>Annuler</button><button class="btnp">Enregistrer</button></div>`, (d, close) => {
+    const i = $('#dlgin', d);
+    setTimeout(() => { i.focus(); i.select(); $('.tree .on', d)?.scrollIntoView({ block: 'nearest' }); }, 30);
+    $('.tree', d).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; chosen = b.dataset.id; $$('.tree button', d).forEach(x => x.classList.toggle('on', x === b)); });
+    $('form', d).onsubmit = e => {
+      e.preventDefault(); if (!i.value.trim()) return i.focus();
+      close();
+      D.fs.mv(id, chosen); D.fs.rename(id, i.value.trim());
+      toast(`Enregistré dans ${pathLabel(chosen)}`);
+      cb && cb(id);
+    };
+  });
+}
+/** Supprimer une note de l'app Notes (pas de corbeille de fichiers : la notification propose Annuler). */
+export function supprimerNote(id, apres) {
+  const n = D.state.N[id]; if (!n) return;
+  const copie = { ...n };
+  D.fs.purge(id); apres && apres();
+  toast('Note supprimée', 'Annuler', () => { D.state.N[copie.id] = copie; D.fs.touch(copie.id, {}); apres && apres(); });
+}
+/** Fermer un brouillon : demander s'il faut l'enregistrer. fin(true) = la fenêtre peut se fermer. */
+export function fermerBrouillon(id, fin) {
+  if (!estBrouillon(id)) return fin(true);
+  dialog(`<h3>Enregistrer ce document ?</h3><p class="meta">« ${esc(D.state.N[id].name)} » n’a pas encore été enregistré. Sans enregistrement, il sera perdu.</p><div class="row"><button type="button" class="tbtn" data-x>Annuler</button><button type="button" class="btnd" data-non>Ne pas enregistrer</button><button class="btnp">Enregistrer…</button></div>`, (d, close) => {
+    $('[data-non]', d).onclick = () => { close(); D.fs.purge(id); fin(true); };
+    $('form', d).onsubmit = e => { e.preventDefault(); close(); enregistrerSous(id, () => fin(true)); };
+  });
 }
 /** Dossier par défaut d'un type, s'il existe encore. */
 export function defaultFolder(type) {
@@ -242,6 +297,13 @@ export function defaultFolder(type) {
 }
 /** Création depuis une application : dossier par défaut, ou question si ce dossier n'existe plus. */
 export function newFromApp(type, cb) {
+  // 0.7 : une note va dans l'app Notes ; un texte, un classeur ou une présentation commence en brouillon,
+  // et n'arrive dans un dossier qu'au premier enregistrement
+  if (type === 'note' || ['doc', 'sheet', 'pres'].includes(type)) {
+    const id = D.fs.mk(type, type === 'note' ? NOTES : BROUILLONS, NEW_NAMES[type], FIELDS(type));
+    cb && cb(id);
+    return id;
+  }
   const create = (pid, asked) => {
     const id = D.fs.mk(type, pid, NEW_NAMES[type], FIELDS(type));
     if (asked) toast(`Créé dans ${pathLabel(pid)}`, 'Dossier par défaut', () => { D.state.cfg.folders[type] = pid; save(); toast(`« ${D.state.N[pid].name} » est maintenant le dossier des ${KIND_LABEL[type].toLowerCase()}.`, null, null, 'left'); }, 'left');

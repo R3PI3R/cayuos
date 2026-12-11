@@ -2,7 +2,7 @@
 
 import { D, on, save, hydrate, copyBlobs, importFiles } from './data.js';
 import * as db from '../storage/idb.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER } from './common.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, toast, askName, ctx, ddEl, closeMenus, longPress, wallScene, applyTheme, NEW_KINDS, newFile, newFromApp, DEFAULT_PARENT, NEW_NAMES, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, previewDlg, menuCouleur, COULEURS_DOSSIER, estBrouillon, enregistrerSous, fermerBrouillon } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures, attachLasso, twoFingerScroll } from './gestures.js';
 import { downloadBackup } from './settings.js';
@@ -195,7 +195,8 @@ const KIND_DE = { text: 'doc', sheet: 'sheet', pres: 'pres', notes: 'note' };
 function menusDe(w) {
   const es = editState(), A = APPS[w.app], doc = !!w.node && !!D.state.N[w.node];
   const fermer = ['Fermer la fenêtre', 'Alt W', () => closeWin(w)];
-  const exporter = ['Exporter / partager…', '', () => exportIds([w.node]), !doc];
+  const exporter = ['Exporter / partager…', '', () => exportIds([w.node]), !doc || estBrouillon(w.node)];
+  const enregistrer = [doc && estBrouillon(w.node) ? 'Enregistrer…' : 'Enregistrer', '⌘ S', () => { focus(w); saveNow(); }, !doc];
   const ouvrir = t => ['Ouvrir…', '', () => openApp('files', { cwd: D.state.cfg.folders?.[t] && D.state.N[D.state.cfg.folders[t]] ? D.state.cfg.folders[t] : 'documents' })];
   const nouveau = (t, l) => [l, t === 'note' ? 'Alt N' : '', () => createIn(t, null)];
   const ccp = [['Couper', '⌘ X', () => editCmd('cut'), !es.cut], ['Copier', '⌘ C', () => editCmd('copy'), !es.copy], ['Coller', '⌘ V', () => editCmd('paste'), !es.paste]];
@@ -207,7 +208,7 @@ function menusDe(w) {
       'Édition': [...ccp, '-', ['Tout sélectionner', '⌘ A', () => touche(w, '.items', 'a', true)]],
     };
     case 'text': return {
-      'Fichier': [nouveau('doc', 'Nouveau texte'), ouvrir('doc'), '-', exporter, '-', fermer],
+      'Fichier': [nouveau('doc', 'Nouveau texte'), ouvrir('doc'), '-', enregistrer, exporter, '-', fermer],
       'Édition': [...annuler, '-', ...ccp, '-', toutSel],
       'Insertion': [['Liste à puces', '', () => exec(w, 'insertUnorderedList'), !doc], ['Liste numérotée', '', () => exec(w, 'insertOrderedList'), !doc], ['Citation', '', () => exec(w, 'formatBlock', '<blockquote>'), !doc], ['Ligne horizontale', '', () => exec(w, 'insertHorizontalRule'), !doc]],
       'Format': [['Gras', '⌘ B', () => exec(w, 'bold'), !doc], ['Italique', '⌘ I', () => exec(w, 'italic'), !doc], ['Souligné', '⌘ U', () => exec(w, 'underline'), !doc], '-',
@@ -216,11 +217,11 @@ function menusDe(w) {
         '-', ['Effacer la mise en forme', '', () => exec(w, 'removeFormat'), !doc]],
     };
     case 'sheet': return {
-      'Fichier': [nouveau('sheet', 'Nouveau classeur'), ouvrir('sheet'), '-', exporter, '-', fermer],
+      'Fichier': [nouveau('sheet', 'Nouveau classeur'), ouvrir('sheet'), '-', enregistrer, exporter, '-', fermer],
       'Édition': [...ccp, '-', ['Effacer le contenu', 'Suppr', () => touche(w, '.gw', 'Delete'), !doc]],
     };
     case 'pres': return {
-      'Fichier': [nouveau('pres', 'Nouvelle présentation'), ouvrir('pres'), '-', exporter, '-', fermer],
+      'Fichier': [nouveau('pres', 'Nouvelle présentation'), ouvrir('pres'), '-', enregistrer, exporter, '-', fermer],
       'Édition': [...ccp],
       'Diapositive': [['Nouvelle diapositive', '', () => clic(w, '[data-a="add"]'), !doc], ['Dupliquer', '', () => clic(w, '[data-a="dup"]'), !doc], ['Monter', '', () => clic(w, '[data-a="up"]'), !doc], ['Descendre', '', () => clic(w, '[data-a="down"]'), !doc], '-', ['Supprimer la diapositive', '', () => clic(w, '[data-a="del"]'), !doc]],
       'Insertion': [['Image…', '', () => clic(w, '[data-a="img"]'), !doc]],
@@ -269,7 +270,7 @@ export function openApp(app, o = {}) {
   el.className = 'win'; el.dataset.id = w.id; el.setAttribute('role', 'dialog');
   el.innerHTML = `<div class="tb"><span class="wi">${appIcon(app, 20)}</span><div class="wt"></div><i class="wpx" aria-hidden="true"></i><div class="lights"><button class="l f" aria-label="Disposer la fenêtre" aria-haspopup="true">${galetBtn('f')}</button><button class="l m" aria-label="Réduire">${galetBtn('m')}</button><button class="l x" aria-label="Agrandir">${galetBtn('x')}</button><button class="l c" aria-label="Fermer">${galetBtn('c')}</button></div></div><div class="wmenu" role="menubar" aria-label="Menus"></div><div class="wb"></div><div class="rz" aria-hidden="true"></div>`;
   w.el = el;
-  w.setTitle = t => { w.title = t; $('.wt', el).textContent = t; if (active === w) updMenu(); };
+  w.setTitle = t => { if (w.node && estBrouillon(w.node)) t += ' — non enregistré'; w.title = t; $('.wt', el).textContent = t; if (active === w) updMenu(); };
   w.close = () => closeWin(w);
   $('#wins').append(el); wins.push(w);
   clampWin(w); bindWin(w); bindMenus(w); w.setTitle(A.t);
@@ -324,8 +325,10 @@ function focus(w) {
 }
 function blurWins() { if (!active) return; active = null; wins.forEach(x => x.el.classList.remove('act')); updMenu(); }
 const topWin = () => wins.filter(x => !x.min).sort((a, b) => b.z - a.z)[0];
-export function closeWin(w) {
+export function closeWin(w, force) {
   if (!wins.includes(w)) return;
+  // 0.7 : un document jamais enregistré demande s'il faut l'enregistrer avant de fermer
+  if (!force && w.node && estBrouillon(w.node)) { w.flush && w.flush(); return fermerBrouillon(w.node, ok => ok && closeWin(w, true)); }
   w.flush && w.flush();
   try { w.onclose && w.onclose(); } catch (e) {}
   const el = w.el; el.classList.add('bye'); setTimeout(() => el.remove(), 170);
@@ -383,7 +386,10 @@ export function saveSession() { D.state.session = wins.map(w => ({ app: w.app, n
 X.saveSession = saveSession;
 export function flushAll() { wins.forEach(w => w.flush && w.flush()); }
 X.flushAll = flushAll;
-function saveNow() { flushAll(); saveSession(); save(true); toast('Tout est enregistré sur cet appareil.'); }
+function saveNow() {
+  if (active?.node && estBrouillon(active.node)) { const w = active; w.flush && w.flush(); return enregistrerSous(w.node, () => { w.setTitle(D.state.N[w.node].name); saveSession(); }); }
+  flushAll(); saveSession(); save(true); toast('Tout est enregistré sur cet appareil.');
+}
 
 /* ---------------- clavier ---------------- */
 addEventListener('keydown', e => {
@@ -413,7 +419,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { flu
 /* ---------------- mises à jour ---------------- */
 let raf = 0;
 on(kind => {
-  if (kind === 'restore') { wins.slice().forEach(w => { w.flush = null; closeWin(w); }); X.dsel.clear(); if (osOn) { X.applyWall(); applyTheme(); renderDock(); renderDicons(); } return; }
+  if (kind === 'restore') { wins.slice().forEach(w => { w.flush = null; closeWin(w, true); }); X.dsel.clear(); if (osOn) { X.applyWall(); applyTheme(); renderDock(); renderDicons(); } return; }
   if (kind === 'error') return;
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {

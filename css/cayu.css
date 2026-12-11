@@ -22,6 +22,7 @@
   --cayu-fichiers:#DBBB79; --cayu-fichiers-arriere:#C8A869; /* brief icônes objets : dossier Fichiers */
   --cayu-app-textes:#446FB1; --cayu-app-classeurs:#398661; --cayu-app-presentations:#CE723F; --cayu-app-notes:#CAA03F;
   --cayu-voile:color-mix(in srgb,var(--cayu-encre) 28%,transparent);
+  --cayu-oeil:#0F1815; --cayu-nervure:#EEF5F2; --cayu-sur-jade:#FFFFFF; --cayu-sur-nuit:#EEF5F2; --cayu-page:#FFFFFF; --cayu-page-2:#F6F9F8; --cayu-page-bord:#D9E2DE; --cayu-page-trait:#D5DDDA; /* 0.7 : fixes dans les deux modes */
   color-scheme:light;
 }
 body { font-family: var(--cayu-police); color: var(--cayu-encre); }
@@ -46,9 +47,9 @@ kbd,.mono{font-family:var(--cayu-police-mono)}
 .cayu{display:block;overflow:visible;color:var(--cayu-etat-ok);flex:none}
 .cayu-corps,.cayu .cg{fill:var(--cayu-galet)}
 .cayu .cj,.cayu-feuille{fill:currentColor}
-.cayu-oeil{fill:var(--cayu-encre)}
-.cayu-oeil-trait{fill:none;stroke:var(--cayu-encre);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
-.cayu-nervure{fill:none;stroke:var(--cayu-fond);stroke-width:.8;stroke-linecap:round}
+.cayu-oeil{fill:var(--cayu-oeil)}
+.cayu-oeil-trait{fill:none;stroke:var(--cayu-oeil);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.cayu-nervure{fill:none;stroke:var(--cayu-nervure);stroke-width:.8;stroke-linecap:round}
 .cayu-brin{fill:none;stroke:currentColor;stroke-linecap:round}
 .cayu.etat-activite{color:var(--cayu-etat-activite)}
 .cayu.etat-horsligne{color:var(--cayu-etat-horsligne)}
@@ -71,7 +72,7 @@ kbd,.mono{font-family:var(--cayu-police-mono)}
 .logo{display:inline-flex;align-items:center;gap:calc(var(--t) * .14)}
 .logo .cayu{width:calc(var(--t) * 1.9);height:auto}
 .logo b{font:500 var(--t)/1 var(--cayu-police);letter-spacing:-.02em;color:var(--cayu-encre);white-space:nowrap}
-.logo.sombre b{color:var(--cayu-fond)}
+.logo.sombre b{color:var(--cayu-sur-nuit)}
 .pixel-final{display:inline-block;width:calc(var(--t) * .12);height:calc(var(--t) * .12);margin-left:calc(var(--t) * .05);background:var(--cayu-jade);vertical-align:baseline}
 
 /* chargement court : 8 pixels jade en cercle */
@@ -87,7 +88,7 @@ kbd,.mono{font-family:var(--cayu-police-mono)}
 .chargeur i:nth-child(8){transform:translate(-6px,-6px);animation-delay:1.05s}
 
 /* ---------- boutons ---------- */
-.btnp,.launch,.openx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:9px 16px;border:0;border-radius:var(--cayu-rayon-bouton);background:var(--cayu-jade-fonce);color:var(--cayu-surface);font:500 13px/1.2 var(--cayu-police);white-space:nowrap;text-decoration:none}
+.btnp,.launch,.openx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:9px 16px;border:0;border-radius:var(--cayu-rayon-bouton);background:var(--cayu-jade-fonce);color:var(--cayu-sur-jade);font:500 13px/1.2 var(--cayu-police);white-space:nowrap;text-decoration:none}
 .btnp:hover,.launch:hover,.openx:hover{background:color-mix(in srgb,var(--cayu-jade-fonce) 92%,var(--cayu-encre))}
 .btnd{display:inline-flex;align-items:center;min-height:36px;padding:9px 16px;border:0;border-radius:var(--cayu-rayon-bouton);background:transparent;color:var(--cayu-danger);font:500 13px/1.2 var(--cayu-police)}
 .btnd:hover,.btnd.arm{background:var(--cayu-t-petale)}
@@ -106,13 +107,13 @@ button:disabled{opacity:.4;cursor:default}
 .obj{display:block;flex:none}
 
 /* documents des applis (0.6) : page blanche, étiquette du format à la couleur de l'appli (couleurs du brief icônes) */
-.pg-feuille{fill:var(--cayu-surface);stroke:var(--cayu-bordure)}
-.pg-coin{fill:var(--cayu-surface-2);stroke:var(--cayu-bordure)}
-.pg-trait{fill:var(--cayu-piste)}
+.pg-feuille{fill:var(--cayu-page);stroke:var(--cayu-page-bord)}
+.pg-coin{fill:var(--cayu-page-2);stroke:var(--cayu-page-bord)}
+.pg-trait{fill:var(--cayu-page-trait)}
 .pg-trait-fort{fill:var(--cayu-galet)}
 .pg-grille{fill:none;stroke:var(--cayu-galet);stroke-width:1.2}
 .pg-diapo{fill:var(--cayu-t-sable);stroke:var(--cayu-galet)}
-.pg-etiq-txt{fill:var(--cayu-surface);font-family:var(--cayu-police);font-weight:500}
+.pg-etiq-txt{fill:var(--cayu-page);font-family:var(--cayu-police);font-weight:500}
 .a-text{fill:var(--cayu-app-textes)}.a-sheet{fill:var(--cayu-app-classeurs)}.a-pres{fill:var(--cayu-app-presentations)}.a-notes{fill:var(--cayu-app-notes)}
 /* dossiers : forme de l'icône Fichiers ; le jaune par défaut reprend les couleurs de l'icône Fichiers, les autres teintes celles du brief principal */
 .d-jade .d-onglet{fill:var(--cayu-onglet-jade)}.d-jade .d-corps{fill:var(--cayu-t-jade)}
@@ -312,16 +313,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 /* démarrage et rotation : fond nuit, Cayu seul */
 .boot{position:absolute;inset:0;z-index:9800;display:grid;place-items:center;align-content:center;gap:18px;background:var(--cayu-nuit);transition:opacity .3s}
 .boot p{margin:0;font:400 12px var(--cayu-police);color:var(--cayu-demarrage-texte)}
-.rot{position:absolute;inset:0;z-index:9900;display:none;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;background:var(--cayu-nuit);color:var(--cayu-fond)}
+.rot{position:absolute;inset:0;z-index:9900;display:none;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;background:var(--cayu-nuit);color:var(--cayu-sur-nuit)}
 .rot b{font:500 22px var(--cayu-police)}
 .rot p{margin:0;color:var(--cayu-demarrage-texte);max-width:280px;font-size:13px}
-.rot .cayu{animation:tilt 2.4s ease-in-out infinite}
-@keyframes tilt{0%,30%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (max-width:600px){#os.on .rot{display:grid}}
 
 /* ---------- fichiers ---------- */
 .fx{display:grid;grid-template-columns:180px minmax(0,1fr);height:100%}
-.side{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--cayu-surface-2);border-right:1px solid var(--cayu-separateur);font-size:12px;overflow:auto}
+.side{display:flex;flex-direction:column;gap:2px;padding:10px 8px;background:var(--cayu-surface-2);border-right:1px solid var(--cayu-separateur);font-size:12px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
 .side h4{margin:6px 10px 4px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--cayu-texte-2)}
 .pl{display:flex;align-items:center;gap:8px;padding:6px 8px;border:0;border-radius:var(--cayu-rayon-element);background:none;text-align:left;color:var(--cayu-encre)}
 .pl:hover{background:var(--cayu-fond)}
@@ -332,6 +332,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .smeter .bar{margin-top:5px}
 .fm{display:flex;flex-direction:column;min-height:0;position:relative}
 .ftool{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--cayu-separateur);flex-wrap:wrap}
+.fm>.ftool{flex-wrap:nowrap;min-width:0}
+.fm>.ftool .crumb{min-width:0;flex:0 1 auto;text-overflow:ellipsis}
+.fm>.ftool .tbtn{flex:none}
 .crumb{display:flex;align-items:center;gap:2px;font-weight:500;font-size:13px;overflow:hidden;white-space:nowrap}
 .crumb button{border:0;background:none;padding:3px 6px;border-radius:6px}
 .crumb button:hover{background:var(--cayu-fond)}
@@ -361,6 +364,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .qbox img,.qbox video{max-width:100%;border-radius:var(--cayu-rayon-element);display:block}
 .qbox h3{margin:0 0 10px;font-size:15px;font-weight:500}
 .ex{font:14px/1.5 var(--cayu-police);white-space:pre-wrap}
+/* 0.7 : fenêtre étroite : boutons en icônes seules, barre latérale en colonne d'icônes, puis masquée */
+@container (max-width:640px){.fm>.ftool .lbl{display:none}.fx{grid-template-columns:56px minmax(0,1fr)}.side{width:56px;align-items:center}.side .pl{width:40px;height:40px;justify-content:center;padding:0}.side .pl span,.side .smeter,.side .side-mini{display:none}}
 @container (max-width:470px){.fx{grid-template-columns:minmax(0,1fr)}.side{display:none}.items.list .it{grid-template-columns:28px minmax(0,1fr) 70px}.items.list .mt{display:none}}
 
 /* ---------- écran de départ ---------- */
@@ -466,7 +471,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:19px;border-radius:50%;bac
 .ckeys button{border:0;border-radius:var(--cayu-rayon-bouton);background:var(--cayu-t-galet);color:var(--cayu-encre);font-size:19px;min-height:44px}
 .ckeys button:hover{background:color-mix(in srgb,var(--cayu-t-galet) 92%,var(--cayu-encre))}
 .ckeys button.op{background:var(--cayu-t-jade)}
-.ckeys button[data-k="="]{background:var(--cayu-jade-fonce);color:var(--cayu-surface)}
+.ckeys button[data-k="="]{background:var(--cayu-jade-fonce);color:var(--cayu-sur-jade)}
 .ckeys button.fn{background:var(--cayu-piste)}
 .ckeys button.z{grid-column:span 2}
 .phx{display:flex;flex-direction:column;height:100%;background:var(--cayu-fond-page);outline:none}
@@ -587,7 +592,7 @@ html{touch-action:manipulation}
 .pres-stage{display:grid;place-items:center;min-height:0;padding:12px}
 .pres-stage .sl{width:min(100%,calc((100vh - 70px) * 16 / 9));border-radius:4px}
 .pres-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;color:var(--cayu-demarrage-texte);font:400 13px var(--cayu-police-mono)}
-.pres-bar button{min-height:40px;min-width:44px;border:0;border-radius:var(--cayu-rayon-bouton);background:color-mix(in srgb,var(--cayu-surface) 12%,transparent);color:var(--cayu-fond);padding:0 12px;font-family:var(--cayu-police)}
+.pres-bar button{min-height:40px;min-width:44px;border:0;border-radius:var(--cayu-rayon-bouton);background:color-mix(in srgb,var(--cayu-sur-nuit) 12%,transparent);color:var(--cayu-sur-nuit);padding:0 12px;font-family:var(--cayu-police)}
 .imgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;max-height:50vh;overflow:auto}
 .imgpick button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:4/3;background:var(--cayu-surface-2)}
 .imgpick img{width:100%;height:100%;object-fit:cover;display:block}
@@ -667,7 +672,8 @@ html{touch-action:manipulation}
 .e-px{position:absolute;left:-7px;top:50%;width:4px;height:4px;margin-top:-2px;background:var(--cayu-jade);display:none}
 .e-px.on{display:block}
 .e-bulle{position:fixed;transform:translateY(-50%);padding:4px 10px;border-radius:var(--cayu-rayon-element);background:var(--cayu-surface);border:1px solid var(--cayu-bordure);box-shadow:var(--cayu-ombre);font:400 12px var(--cayu-police);color:var(--cayu-encre);white-space:nowrap;pointer-events:none}
-.e-fenetres{display:flex;flex-direction:row-reverse;align-items:stretch;gap:8px}
+.e-fenetres{display:flex;flex-direction:row-reverse;align-items:stretch;gap:8px;max-width:calc(100vw - var(--er) - var(--el) - 120px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.e-fenetres::-webkit-scrollbar{display:none}
 .e-vig{width:118px;padding:0;border-radius:12px;background:var(--cayu-surface);border:1px solid var(--cayu-bordure);text-align:left;overflow:hidden;display:flex;flex-direction:column;min-height:44px}
 .e-vig.act{border:2px solid var(--cayu-jade)}
 .e-vt{height:24px;flex:none;display:flex;align-items:center;gap:5px;padding:0 7px;border-bottom:1px solid var(--cayu-separateur)}
@@ -696,9 +702,9 @@ html{touch-action:manipulation}
 .r-tx small{display:block;font-size:11px;color:var(--cayu-texte-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r-vide{display:flex;align-items:center;gap:10px;padding:10px;font-size:12.5px;color:var(--cayu-texte-2)}
 .r-vide .cayu{width:28px;height:auto}
-/* portrait, ou hauteur d'écran sous 500 px : applis sur 2 colonnes (36 px), 2 vignettes, recherche en haut sur toute la largeur */
+/* portrait, ou hauteur d'écran sous 500 px (0.7) : applis sur 1 colonne qui défile, vignettes sur une ligne qui défile, recherche en haut sur toute la largeur */
 @media (orientation:portrait),(max-height:499px){
-  .e-liste{grid-template-columns:repeat(2,36px);direction:rtl}
+  .e-liste{grid-template-columns:36px}
   .e-app{width:36px;height:36px}
   .e-app::before{inset:-4px}
   .e-recherche{left:calc(var(--el) + 12px);right:calc(var(--er) + 12px);top:calc(var(--et) + 12px);bottom:auto;width:auto;transform:translateY(-16px)}
@@ -800,3 +806,51 @@ html{touch-action:manipulation}
 /* 0.6 : flèche retour de l'accueil en portrait, à gauche de l'arborescence */
 #home .path .path-retour{width:40px;padding:0;justify-content:center;background:var(--cayu-t-galet);border-color:transparent;color:var(--cayu-encre)}
 #home .path .path-retour:disabled{opacity:.4}
+/* 0.7 : flèche retour fixe, arborescence qui défile et s'estompe à gauche */
+#home .path{overflow:visible}
+#home .path .path-retour{flex:none}
+#home .path-fil{display:flex;align-items:center;gap:6px;min-width:0;flex:1;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+#home .path-fil::-webkit-scrollbar{display:none}
+#home .path-fil.coupe{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+#home .path-fil button:last-child{background:var(--cayu-t-jade);border-color:transparent;color:var(--cayu-encre);font-weight:500}
+/* 0.7 : dossier vide en vue icônes : même encart centré qu'en vue liste */
+.hgrid .vide-encart{grid-column:1/-1;margin:0;padding:28px 18px;text-align:center;border:1px solid var(--cayu-bordure);border-radius:var(--cayu-rayon-menu);background:var(--cayu-surface)}
+.hgrid.list .vide-encart{border:0;border-radius:0}
+
+/* 0.7 : barres de défilement aux couleurs de la charte (plus de curseur noir) */
+:root{--cayu-defil:color-mix(in srgb,var(--cayu-texte-2) 42%,transparent);--cayu-defil-survol:color-mix(in srgb,var(--cayu-jade) 70%,transparent)}
+*{scrollbar-color:var(--cayu-defil) transparent;scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--cayu-defil);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--cayu-defil-survol);background-clip:content-box}
+
+/* ================= 0.7 : mode sombre =================
+   Automatique (réglage de l'iPhone) ou forcé dans Paramètres › Apparence. Mêmes variables, valeurs de nuit
+   tirées de la charte (nuit #111A17, sauge, galet, jade). Les yeux de Cayu restent #0F1815, les icônes ne changent pas. */
+:root[data-theme="dark"]{
+    --cayu-encre:#E6EEEA; --cayu-texte-2:#A1AEA9; --cayu-jade-fonce:#1A8A67;
+    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824; --cayu-fond:#141E1B; --cayu-fond-page:#111A17; --cayu-surface:#1B2622;
+    --cayu-surface-2:#18221F; --cayu-bordure:#2F3D38; --cayu-separateur:#27332F; --cayu-piste:#34423D;
+    --cayu-t-jade:#1D3D32; --cayu-t-sable:#3A3326; --cayu-t-galet:#2A313C; --cayu-t-petale:#3E2B2F; --cayu-t-ciel:#233241;
+    --cayu-danger:#EC7A70; --cayu-etat-horsligne:#6E7887;
+    --cayu-ombre:0 10px 30px rgba(0,0,0,0.45); --cayu-contour-icone:rgba(230,238,234,0.16);
+    --cayu-fond-galet-1:#2F423B; --cayu-fond-galet-2:#2C3F38; --cayu-fond-galet-3:#334740; --cayu-fond-galet-4:#3A4F47;
+    --cayu-barre-bordure:#2B3833; --cayu-champ-bordure:#3A4843; --cayu-segment:#25312D;
+    --cayu-voile:rgba(0,0,0,0.45); --cayu-defil:color-mix(in srgb,#A1AEA9 40%,transparent);
+    color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --cayu-encre:#E6EEEA; --cayu-texte-2:#A1AEA9; --cayu-jade-fonce:#1A8A67;
+    --cayu-fond-ecran-1:#2A3B35; --cayu-fond-ecran-2:#1B2824; --cayu-fond:#141E1B; --cayu-fond-page:#111A17; --cayu-surface:#1B2622;
+    --cayu-surface-2:#18221F; --cayu-bordure:#2F3D38; --cayu-separateur:#27332F; --cayu-piste:#34423D;
+    --cayu-t-jade:#1D3D32; --cayu-t-sable:#3A3326; --cayu-t-galet:#2A313C; --cayu-t-petale:#3E2B2F; --cayu-t-ciel:#233241;
+    --cayu-danger:#EC7A70; --cayu-etat-horsligne:#6E7887;
+    --cayu-ombre:0 10px 30px rgba(0,0,0,0.45); --cayu-contour-icone:rgba(230,238,234,0.16);
+    --cayu-fond-galet-1:#2F423B; --cayu-fond-galet-2:#2C3F38; --cayu-fond-galet-3:#334740; --cayu-fond-galet-4:#3A4F47;
+    --cayu-barre-bordure:#2B3833; --cayu-champ-bordure:#3A4843; --cayu-segment:#25312D;
+    --cayu-voile:rgba(0,0,0,0.45); --cayu-defil:color-mix(in srgb,#A1AEA9 40%,transparent);
+    color-scheme:dark;
+  }
+}

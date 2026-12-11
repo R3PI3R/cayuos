@@ -33,12 +33,12 @@ export function chercher(q, { max = 8, sans = [] } = {}) {
     R.applis.push({ kind: 'app', id: k, nom: A.t, sous: 'Application', icone: appIcon(k, 28), rang: plat(A.t).startsWith(m) ? 0 : 1 });
   }
   for (const n of Object.values(D.state.N)) {
-    if (!n || !n.parent || n.id === 'root' || D.fs.inTrash(n.id)) continue;
+    if (!n || !n.parent || n.id === 'root' || n.parent === 'brouillons' || D.fs.inTrash(n.id)) continue;
     const nomOk = plat(n.name).includes(m);
     const corps = n.type === 'note' ? n.text : n.type === 'doc' ? texte(n.html) : '';
     const corpsOk = !nomOk && corps && plat(corps).includes(m);
     if (!nomOk && !corpsOk) continue;
-    const g = n.type === 'note' ? 'notes' : 'documents';
+    const g = n.parent === 'notes-app' ? 'notes' : 'documents';
     if (sans.includes(g)) continue;
     R[g].push({ kind: 'node', id: n.id, nom: n.name, sous: `${pathLabel(n.parent)} · ${fdate(n.mtime)}`, icone: ficon(n, 28), rang: nomOk ? (plat(n.name).startsWith(m) ? 0 : 1) : 2, t: n.mtime || 0 });
   }

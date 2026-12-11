@@ -14,6 +14,22 @@ let suppressClick = 0;
 addEventListener('click', e => { if (Date.now() < suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 const swallowClick = () => (suppressClick = Date.now() + 350);
 
+/** 0.7 : un « toucher » fiable sur iPhone. Le clic est parfois perdu par Safari iOS (fenêtre qui prend le focus,
+ *  dock en étoile qui se ferme au même moment) : on agit dès que le doigt se lève, sans attendre le clic. */
+export function surTap(el, fn) {
+  let x0 = 0, y0 = 0, t0 = 0, id = null, fait = 0;
+  el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); });
+  el.addEventListener('pointerup', e => {
+    if (e.pointerId !== id) return; id = null;
+    if (X.panning || Date.now() - t0 > 600 || Math.hypot(e.clientX - x0, e.clientY - y0) > 10) return;
+    const t = document.elementFromPoint(e.clientX, e.clientY);
+    if (!t || !el.contains(t)) return;
+    fait = Date.now(); fn({ target: t, clientX: e.clientX, clientY: e.clientY });
+  });
+  el.addEventListener('pointercancel', () => (id = null));
+  el.addEventListener('click', e => { if (Date.now() - fait < 700) return; fn(e); });
+}
+
 /* ---------- déposer ---------- */
 function dropTargetAt(x, y, ids) {
   const el = document.elementFromPoint(x, y);

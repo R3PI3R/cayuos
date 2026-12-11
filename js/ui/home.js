@@ -2,7 +2,7 @@
 
 import { D, on, save, estimate, importFiles, hydrate, copyBlobs } from './data.js';
 import { chercher, resultatsHTML, champEffacable } from './recherche.js';
-import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash } from './common.js';
+import { $, $$, esc, ic, X, APP_FOR, ficon, COULEURS_DOSSIER, subOf, fsize, toast, askName, previewDlg, actionSheet, pickFolder, NEW_KINDS, newFile, exportIds, trashIds, emptyTrash, NOTES, supprimerNote } from './common.js';
 import { RENDER } from './apps.js';
 import { itemGestures } from './gestures.js';
 
@@ -10,7 +10,8 @@ const H = { cwd: 'root', picking: false, sel: new Set() };
 const list = () => {
   if (H.cwd === 'trash') return D.fs.trashed();
   const k = D.fs.kids(H.cwd, D.state.cfg.homeSort);
-  return H.cwd === 'root' ? [...k, { id: 'trash', name: 'Corbeille', type: 'trashf' }] : k;
+  // 0.7 : carte « Notes » à l'accueil (les notes vivent dans l'app Notes, plus dans les fichiers)
+  return H.cwd === 'root' ? [...k, { id: 'notes', name: 'Notes', type: 'notesf' }, { id: 'trash', name: 'Corbeille', type: 'trashf' }] : k;
 };
 
 export async function meter() {
@@ -37,8 +38,12 @@ export function renderHome() {
   pnav.hidden = false;
   // 0.6 : flèche retour à gauche d'« Accueil », grisée à la racine ; elle reçoit aussi les fichiers glissés (dossier parent)
   const haut = inTrash ? 'root' : root ? null : parentOf(H.cwd);
-  pnav.innerHTML = `<button class="path-retour" data-retour ${haut ? `data-drop="${esc(haut)}"` : 'disabled'} aria-label="Revenir au dossier précédent">${ic('back', 18, 2.2)}</button>` + path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' && i < path.length - 1 ? ` data-drop="${esc(p.id)}"` : ''}>${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('');
-  requestAnimationFrame(() => { pnav.scrollLeft = pnav.scrollWidth; }); // le dossier ouvert reste visible au bout de l'arborescence
+  pnav.innerHTML = `<button class="path-retour" data-retour ${haut ? `data-drop="${esc(haut)}"` : 'disabled'} aria-label="Revenir au dossier précédent">${ic('back', 18, 2.2)}</button><div class="path-fil">` + path.map((p, i) => `${i ? '<i>›</i>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' && i < path.length - 1 ? ` data-drop="${esc(p.id)}"` : ''}>${i === 0 ? ic('home', 14, 2) : ''}${esc(p.name)}</button>`).join('') + '</div>';
+  // 0.7 : la flèche retour reste fixe ; seule l'arborescence défile (et s'estompe sous la flèche)
+  const fil = $('.path-fil', pnav);
+  const bords = () => fil.classList.toggle('coupe', fil.scrollLeft > 2);
+  fil.onscroll = bords;
+  requestAnimationFrame(() => { fil.scrollLeft = fil.scrollWidth; bords(); }); // le dossier ouvert reste visible au bout de l'arborescence
   const view = D.state.cfg.homeView;
   $('#htools').innerHTML = (inTrash
     ? `<button class="hbtn" data-a="empty">${ic('trash', 17)} Vider la corbeille</button>`
@@ -47,8 +52,8 @@ export function renderHome() {
   const L = list();
   const grid = $('#hlist');
   grid.className = 'hgrid' + (view === 'list' ? ' list' : '');
-  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"${n.type === 'trashf' ? ' data-drop="trash"' : n.type === 'folder' && !inTrash ? ` data-drop="${esc(n.id)}"` : ''}><span class="ico">${ficon(n, 48)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
-    : `<p class="empty">${inTrash ? 'La corbeille est vide.' : 'Ce dossier est vide. Touchez « Nouveau » ou importez un fichier depuis le téléphone.'}</p>`;
+  grid.innerHTML = L.length ? L.map(n => `<div class="card${H.sel.has(n.id) ? ' sel' : ''}" role="button" tabindex="0" data-id="${esc(n.id)}"${n.type === 'trashf' ? ' data-drop="trash"' : n.type === 'folder' && !inTrash ? ` data-drop="${esc(n.id)}"` : ''}><span class="ico">${ficon(n, 48)}</span><span class="nm">${esc(n.name)}</span><span class="sub">${esc(subOf(n))}</span>${H.picking ? (n.type === 'trashf' || D.fs.isSys(n.id) ? '' : '<i class="ck"></i>') : n.type === 'trashf' || n.type === 'notesf' ? '' : `<button class="more" data-more aria-label="Actions pour ${esc(n.name)}">${ic('more', 20)}</button>`}</div>`).join('')
+    : `<p class="empty vide-encart">${inTrash ? 'La corbeille est vide.' : 'Ce dossier est vide. Touchez « Nouveau » ou importez un fichier depuis le téléphone.'}</p>`;
   hydrate(grid);
   for (const id of [...H.sel]) if (!L.some(n => n.id === id)) H.sel.delete(id);
   drawSel();
@@ -70,6 +75,7 @@ const parentOf = id => (id === 'trash' ? 'root' : D.state.N[id]?.parent || 'root
 
 function open(id) {
   if (id === 'trash') return go('trash');
+  if (id === 'notes') return openMobile('notes', null);
   const n = D.state.N[id];
   if (!n) return;
   if (n.trash) return actions(n);
@@ -111,7 +117,7 @@ export function openMobile(app, id) {
   closeMobile();
   const wrap = document.createElement('div');
   wrap.id = 'mapp';
-  wrap.innerHTML = `<div class="mtop"><button data-a="back">${ic('back', 20, 2.2)} Fichiers</button><span class="mt"></span><button data-a="more" aria-label="Actions">${ic('more', 22)}</button></div><div class="mbody mobile"></div>`;
+  wrap.innerHTML = `<div class="mtop"><button data-a="back">${ic('back', 20, 2.2)} Accueil</button><span class="mt"></span><button data-a="more" aria-label="Actions">${ic('more', 22)}</button></div><div class="mbody mobile"></div>`;
   document.body.append(wrap);
   const w = { app, node: id, opt: {}, mobile: true };
   w.setTitle = t => ($('.mt', wrap).textContent = t);
@@ -127,7 +133,9 @@ export function openMobile(app, id) {
       actionSheet(n.name, [
         { label: 'Renommer', icon: 'rename', fn: () => askName('Renommer', n.name, v => { D.fs.rename(n.id, v); w.setTitle(D.state.N[n.id].name); }) },
         { label: 'Exporter', icon: 'share', fn: () => exportIds([n.id]) },
-        { label: 'Mettre à la corbeille', icon: 'trash', danger: true, fn: () => { trashIds([n.id]); w.flush = null; closeMobile(); } },
+        n.parent === NOTES
+          ? { label: 'Supprimer la note', icon: 'trash', danger: true, fn: () => { w.flush = null; supprimerNote(n.id, () => (w.show ? w.show(null) : closeMobile())); } }
+          : { label: 'Mettre à la corbeille', icon: 'trash', danger: true, fn: () => { trashIds([n.id]); w.flush = null; closeMobile(); } },
       ]);
     }
   });
@@ -164,7 +172,7 @@ $('#htools').addEventListener('change', e => {
   e.target.value = '';
 });
 const tap = id => {
-  if (H.picking) { if (id === 'trash' || D.fs.isSys(id)) return; H.sel.has(id) ? H.sel.delete(id) : H.sel.add(id); $(`.card[data-id="${CSS.escape(id)}"]`)?.classList.toggle('sel', H.sel.has(id)); drawSel(); return; }
+  if (H.picking) { if (id === 'trash' || id === 'notes' || D.fs.isSys(id)) return; H.sel.has(id) ? H.sel.delete(id) : H.sel.add(id); $(`.card[data-id="${CSS.escape(id)}"]`)?.classList.toggle('sel', H.sel.has(id)); drawSel(); return; }
   open(id);
 };
 // appui long puis glisser : déplacer ; appui long sans bouger : actions ; toucher : ouvrir

@@ -31,8 +31,7 @@ function rendreApplis() {
   const px = k => `<i class="e-px${wins.some(w => w.app === k) ? ' on' : ''}" aria-hidden="true"></i>`;
   const liste = pins().filter(k => k !== 'files').map((k, i) => item(k, i + 1, APPS[k].t, px(k) + appIcon(k, 40), `data-app="${k}"`));
   liste.push(item('lp', liste.length + 1, 'Applications', appIcon('grid', 40), 'data-lp="1"'));
-  const vides = compact.matches && liste.length % 2 === 1 ? '<span class="e-vide" aria-hidden="true"></span>' : '';
-  el('#eApplis').innerHTML = `<div class="e-liste">${vides}${liste.reverse().join('')}</div><i class="e-sep" aria-hidden="true"></i>`
+  el('#eApplis').innerHTML = `<div class="e-liste">${liste.reverse().join('')}</div><i class="e-sep" aria-hidden="true"></i>`
     + `<div class="e-fichiers">${item('files', 0, APPS.files.t, px('files') + appIcon('files', 40), 'data-app="files"')}</div>`;
 }
 
@@ -47,12 +46,12 @@ function ordreFenetres() {
   return ordre.map(id => W.find(w => w.id === id));
 }
 function rendreFenetres() {
-  const W = ordreFenetres(), a = api.active(), max = compact.matches ? 2 : 4;
+  const W = ordreFenetres(), a = api.active();
   if (!W.length) { el('#eFenetres').innerHTML = '<p class="e-aucune">Aucune fenêtre ouverte</p>'; return; }
-  if (decal >= W.length) decal = 0;
-  const vis = W.slice(decal, decal + max), reste = W.length - vis.length;
-  el('#eFenetres').innerHTML = vis.map((w, i) => `<div class="e-vigc" data-vig="${w.id}"><button class="e-vig${w === a ? ' act' : ''}${w.min ? ' min' : ''}" role="menuitem" aria-label="${esc(w.title)}${w.min ? ' (réduite)' : ''}" data-win="${w.id}" style="--i:${i}"><span class="e-vt">${appIcon(w.app, 16)}<b>${esc(w.title)}</b></span><span class="e-va" aria-hidden="true"><i></i><i></i><i></i></span></button><button class="e-fermer" data-fermer="${w.id}" aria-label="Fermer ${esc(w.title)}" title="Fermer la fenêtre"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></div>`).join('')
-    + (reste > 0 ? `<button class="e-plus" data-plus="1" style="--i:${vis.length}" aria-label="Voir les ${reste} autres fenêtres">+ ${reste}</button>` : '');
+  // 0.7 : plus de pages « + N » : toutes les fenêtres, sur une ligne qui défile
+  const vis = W;
+  el('#eFenetres').innerHTML = vis.map((w, i) => `<div class="e-vigc" data-vig="${w.id}"><button class="e-vig${w === a ? ' act' : ''}${w.min ? ' min' : ''}" role="menuitem" aria-label="${esc(w.title)}${w.min ? ' (réduite)' : ''}" data-win="${w.id}" style="--i:${i}"><span class="e-vt">${appIcon(w.app, 16)}<b>${esc(w.title)}</b></span><span class="e-va" aria-hidden="true"><i></i><i></i><i></i></span></button><button class="e-fermer" data-fermer="${w.id}" aria-label="Fermer ${esc(w.title)}" title="Fermer la fenêtre"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></div>`).join('');
+
 }
 
 /* ---------- recherche ---------- */
@@ -113,14 +112,18 @@ function suivreClavier() {
 
 /* ---------- glisser-déposer des vignettes (souris, doigt, AssistiveTouch) ---------- */
 function glisserVignettes(zone) {
-  let src = null, x0 = 0, y0 = 0, actif = false;
+  // 0.7 : au doigt, glisser tout de suite fait défiler la ligne ; appuyer un instant puis glisser déplace la vignette
+  let src = null, x0 = 0, y0 = 0, actif = false, defile = false, t0 = 0, doigt = false, xp = 0;
+  zone.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { zone.scrollLeft -= e.deltaY; e.preventDefault(); } }, { passive: false });
   zone.addEventListener('pointerdown', e => {
     const c = e.target.closest('.e-vigc'); if (!c || e.target.closest('.e-fermer') || e.button > 0) return;
-    src = c.dataset.vig; x0 = e.clientX; y0 = e.clientY; actif = false;
+    src = c.dataset.vig; x0 = xp = e.clientX; y0 = e.clientY; actif = false; defile = false; t0 = Date.now(); doigt = e.pointerType !== 'mouse';
   });
   addEventListener('pointermove', e => {
     if (!src) return;
+    if (defile) { zone.scrollLeft -= e.clientX - xp; xp = e.clientX; return; }
     if (!actif && Math.hypot(e.clientX - x0, e.clientY - y0) < 10) return;
+    if (!actif && doigt && Date.now() - t0 < 300) { defile = true; avaler = true; xp = e.clientX; return; }
     if (!actif) { actif = true; zone.classList.add('glisse'); zone.querySelector(`[data-vig="${src}"]`)?.classList.add('tenue'); }
     const cible = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.e-vigc');
     if (cible && cible.dataset.vig !== src) {
@@ -128,7 +131,7 @@ function glisserVignettes(zone) {
       if (i >= 0 && j >= 0) { ordre.splice(i, 1); ordre.splice(j, 0, src); rendreFenetres(); zone.querySelector(`[data-vig="${src}"]`)?.classList.add('tenue'); }
     }
   });
-  const fin = () => { if (actif) avaler = true; src = null; actif = false; zone.classList.remove('glisse'); zone.querySelectorAll('.tenue').forEach(x => x.classList.remove('tenue')); setTimeout(() => { avaler = false; }, 0); };
+  const fin = () => { if (actif || defile) avaler = true; src = null; actif = false; defile = false; zone.classList.remove('glisse'); zone.querySelectorAll('.tenue').forEach(x => x.classList.remove('tenue')); setTimeout(() => { avaler = false; }, 0); };
   addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
 }
 

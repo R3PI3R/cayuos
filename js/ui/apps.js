@@ -3,8 +3,8 @@
 
 import { D, save, emit, importFiles, hydrate, blobURL, copyBlobs } from './data.js';
 import { cayu } from './look.js';
-import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur } from './common.js';
-import { attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
+import { $, $$, esc, ic, X, APPS, APP_FOR, appIc, ficon, fdate, subOf, previewHTML, toast, askName, ctx, NEW_KINDS, newFile, newFromApp, defaultFolder, exportIds, trashIds, emptyTrash, clipFiles, pasteFiles, pickFolder, menuCouleur, notesApp, supprimerNote, estBrouillon, enregistrerSous, fermerBrouillon } from './common.js';
+import { surTap, attachLasso, itemGestures, twoFingerScroll } from './gestures.js';
 export { attachLasso };
 import { COLS, ROWS, ev, fmt, shiftFormula } from '../core/formulas.js';
 import { LABEL } from '../core/fs.js';
@@ -41,7 +41,7 @@ RENDER.files = (w, b) => {
     const path = w.cwd === 'trash' ? [{ id: 'trash', name: 'Corbeille' }] : D.fs.path(w.cwd);
     w.setTitle(path[path.length - 1].name);
     tool.innerHTML = `<button class="tbtn" data-a="back" aria-label="Précédent" ${hist.length ? '' : 'disabled'}>${ic('back', 16)}</button><div class="crumb">${path.map((p, i) => `${i ? '<span>›</span>' : ''}<button data-go="${esc(p.id)}"${p.id !== 'trash' ? ` data-drop="${esc(p.id)}"` : ''}>${esc(p.name)}</button>`).join('')}</div><span class="grow"></span>`
-      + (w.cwd === 'trash' ? '<button class="tbtn" data-a="empty">Vider la corbeille</button>' : `<button class="tbtn" data-a="new">${ic('plus', 15)} Nouveau</button><label class="tbtn">${ic('up', 15)} Importer<input type="file" multiple hidden></label>`)
+      + (w.cwd === 'trash' ? `<button class="tbtn" data-a="empty" aria-label="Vider la corbeille">${ic('trash', 15)}<span class="lbl"> Vider la corbeille</span></button>` : `<button class="tbtn" data-a="new" aria-label="Nouveau">${ic('plus', 15)}<span class="lbl"> Nouveau</span></button><label class="tbtn" aria-label="Importer">${ic('up', 15)}<span class="lbl"> Importer</span><input type="file" multiple hidden></label>`)
       + `<button class="tbtn${w.picking ? ' on' : ''}" data-a="pick" aria-label="Sélectionner">${ic('select', 16)}</button><button class="tbtn" data-a="sort" aria-label="Trier">${ic('sort', 16)}</button><button class="tbtn" data-a="view" aria-label="Changer d’affichage">${ic(w.view === 'grid' ? 'list' : 'gridv', 16)}</button>`;
     const L = list();
     items.className = 'items ' + w.view + (w.picking ? ' picking' : '');
@@ -158,14 +158,16 @@ RENDER.files = (w, b) => {
 function startScreen(w, b, app, onPick) {
   const A = APPS[app];
   w.setTitle(A.t);
-  const rec = D.fs.all(A.type).sort((a, c) => c.mtime - a.mtime).slice(0, 14);
+  const rec = D.fs.all(A.type).filter(n => n.parent !== 'brouillons' && n.parent !== 'notes-app').sort((a, c) => c.mtime - a.mtime).slice(0, 14);
   b.innerHTML = `<div class="start" style="--c:${A.c}"><div class="new">${appIc(app, 56)}<h2>${A.t}</h2><button class="big" data-new>${ic('plus', 30, 2)}<span>Nouveau ${A.noun}</span></button><button class="tbtn" data-browse>${ic('files', 15)} Parcourir les ${A.nouns}</button></div><div><h3>Récents</h3><div class="rec">${rec.length ? rec.map(n => `<button data-id="${esc(n.id)}"><span class="ico">${ficon(n, 28)}</span><span><b>${esc(n.name)}</b><small>${esc(D.fs.path(n.parent).map(p => p.name).join(' › '))}</small></span><time>${esc(fdate(n.mtime))}</time></button>`).join('') : `<p class="empty">Aucun ${A.noun} pour l’instant.</p>`}</div></div></div>`;
-  b.onclick = e => {
-    if (e.target.closest('[data-new]')) { newFromApp(A.type, id => { b.onclick = null; onPick(id); }); return; }
+  const ecran = b.firstElementChild;
+  surTap(ecran, e => {
+    if (!ecran.isConnected) return;
+    if (e.target.closest('[data-new]')) { newFromApp(A.type, id => onPick(id)); return; }
     if (e.target.closest('[data-browse]')) { X.openApp?.('files', { cwd: defaultFolder(A.type) || 'documents', fresh: 1 }); return; }
     const r = e.target.closest('[data-id]');
-    if (r) { b.onclick = null; onPick(r.dataset.id); }
-  };
+    if (r) onPick(r.dataset.id);
+  });
 }
 export const withStart = (app, render) => (w, b) => {
   if (!w.node || !D.state.N[w.node]) {
@@ -223,8 +225,8 @@ function noteEditor(w, host, id, onChange) {
   setTimeout(() => ta.focus(), 60);
 }
 RENDER.notes = (w, b) => {
-  if (w.mobile) {
-    if (!w.node || !D.state.N[w.node]) w.node = newFile('note', defaultFolder('note'));
+  // 0.7 : en portrait, la carte « Notes » ouvre la liste des notes ; une note précise s'ouvre directement
+  if (w.mobile && w.node && D.state.N[w.node]) {
     b.innerHTML = '<div class="ned" style="height:100%"></div>';
     return noteEditor(w, $('.ned', b), w.node);
   }
@@ -232,7 +234,7 @@ RENDER.notes = (w, b) => {
   let q = '';
   b.innerHTML = `<div class="nx2"><div class="nbar"><button class="btnp" data-new>${ic('plus', 16)} Nouvelle note</button><input type="search" class="nq" placeholder="Rechercher une note" aria-label="Rechercher une note"></div><div class="nlib"></div><div class="nopen" hidden><div class="nhead"><button class="tbtn" data-back>${ic('back', 16)} Toutes les notes</button><span class="grow"></span><button class="btnd" data-del>${ic('trash', 16)} Supprimer</button></div><div class="ned"></div></div></div>`;
   const lib = $('.nlib', b), open = $('.nopen', b), ed = $('.ned', b), bar = $('.nbar', b);
-  const notes = () => D.fs.all('note').filter(n => !q || (n.name + ' ' + (n.text || '')).toLowerCase().includes(q)).sort((a, c) => c.mtime - a.mtime);
+  const notes = () => notesApp().filter(n => !q || (n.name + ' ' + (n.text || '')).toLowerCase().includes(q)).sort((a, c) => c.mtime - a.mtime);
   const titre = n => esc(n.name.replace(/\.txt$/i, ''));
   const extrait = (n, k) => esc((n.text || '').split('\n').filter(l => l.trim()).slice(1).join(' ').slice(0, k));
   const suppr = id => `<button class="ndel" data-del-id="${esc(id)}" aria-label="Supprimer la note">${ic('trash', 15)}</button>`;
@@ -251,7 +253,7 @@ RENDER.notes = (w, b) => {
     else { w.flush = null; w.setTitle('Notes'); drawList(); }
     X.saveSession?.();
   };
-  const supprimer = id => { if (id === w.node) { w.flush && w.flush(); w.flush = null; } trashIds([id]); if (id === w.node) show(null); else drawList(); };
+  const supprimer = id => { if (id === w.node) { w.flush && w.flush(); w.flush = null; } const ouvert = id === w.node; supprimerNote(id, () => (ouvert ? show(null) : drawList())); };
   w.show = show;
   w.refresh = () => { if (w.node && (!D.state.N[w.node] || D.fs.inTrash(w.node))) { w.flush = null; show(null); } else if (!w.node) drawList(); };
   b.addEventListener('click', e => {
